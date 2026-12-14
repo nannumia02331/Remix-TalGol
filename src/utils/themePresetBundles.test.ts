@@ -6,7 +6,9 @@ import { mergeWithDefaults } from './storage';
 import {
   applyThemeWithRecommendedBundle,
   filterThemesForTalGolCategory,
+  getEffectiveThemeCategory,
   getNaturePrismaticRimPalette,
+  moveThemeToCategory,
 } from './themePresetBundles';
 
 describe('Nature Dewdrop Crystal Theme & Dual Top Bar Bundle', () => {
@@ -86,16 +88,24 @@ describe('Nature Dewdrop Crystal Theme & Dual Top Bar Bundle', () => {
     assert.equal(next.effect.keyboardTopShape, 'dual_toolbar_bar');
   });
 
-  it('preserves dual_toolbar_bar and backfills theme-nature-dewdrop-crystal in mergeWithDefaults', () => {
-    const merged = mergeWithDefaults({
+  it('preserves dual_toolbar_bar, single_dewdrop_bar, and backfills theme-nature-dewdrop-crystal in mergeWithDefaults', () => {
+    const mergedDual = mergeWithDefaults({
       themes: READY_THEMES.filter((t) => t.id !== 'theme-nature-dewdrop-crystal'),
       effect: {
         ...INITIAL_TALGOL_STATE.effect,
         keyboardTopShape: 'dual_toolbar_bar',
       },
     });
-    assert.equal(merged.effect.keyboardTopShape, 'dual_toolbar_bar');
-    assert.ok(merged.themes.some((t) => t.id === 'theme-nature-dewdrop-crystal'));
+    assert.equal(mergedDual.effect.keyboardTopShape, 'dual_toolbar_bar');
+    assert.ok(mergedDual.themes.some((t) => t.id === 'theme-nature-dewdrop-crystal'));
+
+    const mergedSingle = mergeWithDefaults({
+      effect: {
+        ...INITIAL_TALGOL_STATE.effect,
+        keyboardTopShape: 'single_dewdrop_bar',
+      },
+    });
+    assert.equal(mergedSingle.effect.keyboardTopShape, 'single_dewdrop_bar');
   });
 
   it('returns distinct prismatic rim palettes across key positions and spacebar', () => {
@@ -104,5 +114,18 @@ describe('Nature Dewdrop Crystal Theme & Dual Top Bar Bundle', () => {
     const sp = getNaturePrismaticRimPalette(4, 3, 'space');
     assert.notEqual(k0.edgeStart, k1.edgeStart);
     assert.equal(sp.edgeEnd, '#4ADE80');
+  });
+
+  it('moves any theme cleanly across categories and updates filterThemesForTalGolCategory', () => {
+    const firstId = READY_THEMES[0].id;
+    assert.equal(getEffectiveThemeCategory(READY_THEMES[0]), 'pandora_classic');
+
+    const movedToTrending = moveThemeToCategory(READY_THEMES, firstId, 'trending');
+    assert.ok(filterThemesForTalGolCategory(movedToTrending, 'trending').some((t) => t.id === firstId));
+    assert.ok(!filterThemesForTalGolCategory(movedToTrending, 'pandora_classic').some((t) => t.id === firstId));
+
+    const movedNatureOut = moveThemeToCategory(movedToTrending, 'theme-nature-dewdrop-crystal', '3d_glassy');
+    assert.ok(filterThemesForTalGolCategory(movedNatureOut, '3d_glassy').some((t) => t.id === 'theme-nature-dewdrop-crystal'));
+    assert.ok(!filterThemesForTalGolCategory(movedNatureOut, 'nature').some((t) => t.id === 'theme-nature-dewdrop-crystal'));
   });
 });

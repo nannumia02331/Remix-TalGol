@@ -255,6 +255,7 @@ export function mergeWithDefaults(partial: Partial<TalGolState>): TalGolState {
           'wave_crest',
           'double_bezel',
           'dual_toolbar_bar',
+          'single_dewdrop_bar',
         ]);
         if (raw && valid.has(raw)) {
           return raw as import('../types/keyboard').KeyboardTopShape;
@@ -296,20 +297,24 @@ export function mergeWithDefaults(partial: Partial<TalGolState>): TalGolState {
         ...INITIAL_TALGOL_STATE.effect.suggestionBarConfig!,
         ...(partial.effect?.suggestionBarConfig ?? {}),
         buddy:
-          partial.effect?.suggestionBarConfig?.buddy === 'rgb_gamer_boy' ||
-          partial.effect?.suggestionBarConfig?.buddy === 'cute_girl_typer' ||
-          partial.effect?.suggestionBarConfig?.buddy === 'cute_cat_typer'
-            ? 'talgol_photo_boy'
+          partial.effect?.suggestionBarConfig?.buddy === 'rgb_gamer_boy'
+            ? 'gamer_boy_rgb'
+            : partial.effect?.suggestionBarConfig?.buddy === 'cute_girl_typer'
+            ? 'gamer_girl_rgb'
+            : partial.effect?.suggestionBarConfig?.buddy === 'cute_cat_typer'
+            ? 'gamer_cat_rgb'
             : partial.effect?.suggestionBarConfig?.buddy ??
               INITIAL_TALGOL_STATE.effect.suggestionBarConfig!.buddy,
         buddySlots: (
           partial.effect?.suggestionBarConfig?.buddySlots ??
           INITIAL_TALGOL_STATE.effect.suggestionBarConfig!.buddySlots!
         ).map((slot) =>
-          slot.id === 'rgb_gamer_boy' ||
-          slot.id === 'cute_girl_typer' ||
-          slot.id === 'cute_cat_typer'
-            ? { ...slot, id: 'talgol_photo_boy' as const }
+          slot.id === 'rgb_gamer_boy'
+            ? { ...slot, id: 'gamer_boy_rgb' as const }
+            : slot.id === 'cute_girl_typer'
+            ? { ...slot, id: 'gamer_girl_rgb' as const }
+            : slot.id === 'cute_cat_typer'
+            ? { ...slot, id: 'gamer_cat_rgb' as const }
             : slot
         ),
         buddySelectedActivities:

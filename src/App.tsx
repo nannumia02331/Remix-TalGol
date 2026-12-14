@@ -169,10 +169,26 @@ export default function App() {
     };
   }, [isImeMode]);
 
+  const latestStateRef = useRef<TalGolState>(state);
+  latestStateRef.current = state;
+
   useEffect(() => {
     if (!hydrated) return;
-    saveTalGolState(state);
-    syncConfigToNativeAndroid(state);
+    const timer = window.setTimeout(() => {
+      saveTalGolState(state);
+      syncConfigToNativeAndroid(state);
+    }, 350);
+
+    const flushSave = () => {
+      saveTalGolState(latestStateRef.current);
+      syncConfigToNativeAndroid(latestStateRef.current);
+    };
+    window.addEventListener('pagehide', flushSave);
+
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener('pagehide', flushSave);
+    };
   }, [state, hydrated]);
 
   useEffect(() => {
@@ -445,7 +461,7 @@ export default function App() {
           </div>
 
           {/* Live Keyboard & Suggestion Bar Column */}
-          <div className={`lg:col-span-5 ${mobileShowPreview ? 'block' : 'hidden lg:block'}`}>
+          <div className={`lg:col-span-5 lg:sticky lg:top-16 self-start ${mobileShowPreview ? 'block' : 'hidden lg:block'}`}>
             <LiveKeyboardEmulator
               state={state}
               activePreviewLayoutId={activePreviewLayoutId}

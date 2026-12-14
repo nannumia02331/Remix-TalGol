@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { memo, useRef, useState } from 'react';
 import {
   ChevronDown,
   ChevronUp,
@@ -124,7 +124,7 @@ const OUTLINE_COLOR_PALETTES = [
   { name: 'Plasma Violet', c1: '#7C3AED', c2: '#22D3EE' },
 ];
 
-export const EffectTab: React.FC<EffectTabProps> = ({ state, onUpdateState }) => {
+export const EffectTab: React.FC<EffectTabProps> = memo(({ state, onUpdateState }) => {
   const { effect, settings } = state;
   const sugCfg: SuggestionBarConfig = {
     ...DEFAULT_SUGGESTION_BAR_CONFIG,
@@ -597,7 +597,8 @@ export const EffectTab: React.FC<EffectTabProps> = ({ state, onUpdateState }) =>
                   { id: 'notch_capsule', title: 'নচ ক্যাপসুল ফ্রেম', desc: 'সেন্টার নচ ক্যাপসুল ও রিসেস ডেক', badge: 'Notch' },
                   { id: 'wave_crest', title: 'ওয়েভ ক্রেস্ট কার্ভ', desc: 'মসৃণ S-আকৃতির ঢেউ খেলানো টপ', badge: 'Wave' },
                   { id: 'double_bezel', title: 'ডাবল বেজেল ফ্রেম', desc: 'দ্বিস্তর ধাতব চ্যাম্ফার ফ্রেম', badge: 'Bezel' },
-                  { id: 'dual_toolbar_bar', title: 'ডুয়াল টুলবার ও সাজেশন', desc: 'উপরে TalGol টুলবার ও নিচে গ্লাস সাজেশন বার', badge: 'Dual Bar' },
+                  { id: 'dual_toolbar_bar', title: 'ডুয়াল টুলবার ও সাজেশন', desc: 'উপরে সব টুলস ও নিচে গ্লাস সাজেশন বার', badge: 'Dual Bar' },
+                  { id: 'single_dewdrop_bar', title: 'সিঙ্গেল ডিউড্রপ বার', desc: 'একই ক্রিস্টাল বারে টুলস ও সাজেশন শব্দ', badge: 'Single Bar' },
                 ] as Array<{ id: KeyboardTopShape; title: string; desc: string; badge: string }>
               ).map((item) => {
                 const active = topShape === item.id;
@@ -1667,4 +1668,4 @@ export const EffectTab: React.FC<EffectTabProps> = ({ state, onUpdateState }) =>
       </div>
     </div>
   );
-};
+});

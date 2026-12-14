@@ -186,6 +186,35 @@ export const CompactKeyboardPreviewModal: React.FC<CompactKeyboardPreviewModalPr
                 </span>
               </div>
             </div>
+          ) : theme.recommendedTopShape === 'single_dewdrop_bar' ? (
+            <div className="relative z-10 px-2 pt-2">
+              <div
+                className="h-10 px-2.5 rounded-full flex items-center justify-between gap-2 text-xs font-bold border border-white/90 text-slate-900"
+                style={{
+                  background:
+                    'linear-gradient(180deg, rgba(228,247,255,0.92) 0%, rgba(160,222,255,0.84) 55%, rgba(212,243,255,0.90) 100%)',
+                  boxShadow:
+                    'inset 0 1.5px 0 rgba(255,255,255,0.96), 0 4px 10px rgba(14,165,233,0.22)',
+                }}
+              >
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <DewdropTalGolEmblemSvg className="w-6 h-6" />
+                  <span className="w-[1px] h-4 bg-sky-900/35 rounded-full" />
+                </div>
+                <div className="flex-1 flex items-center justify-evenly overflow-x-auto no-scrollbar">
+                  {['বাংলা', 'ভালো', 'সুন্দর'].map((word, idx) => (
+                    <React.Fragment key={word}>
+                      {idx > 0 && <span className="h-3.5 w-[1px] bg-sky-900/35 shrink-0" />}
+                      <span className="px-1.5 whitespace-nowrap">{word}</span>
+                    </React.Fragment>
+                  ))}
+                </div>
+                <div className="flex items-center gap-1 shrink-0">
+                  <DewdropEmojiBubbleSvg className="w-5 h-5" />
+                  <DewdropSettingsBubbleSvg className="w-5 h-5" />
+                </div>
+              </div>
+            </div>
           ) : (
             <div
               className="relative z-10 h-9 px-3 flex items-center justify-between gap-2 text-xs font-medium border-b border-white/10"

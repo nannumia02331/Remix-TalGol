@@ -71,23 +71,35 @@ export function getNaturePrismaticRimPalette(
   return PRISMATIC_RIM_STOPS[index];
 }
 
+export function getEffectiveThemeCategory(theme: KeyboardTheme): string {
+  if (theme.category) return theme.category;
+  if (theme.themeVariant && NATURE_THEME_VARIANTS.has(theme.themeVariant)) {
+    return 'nature';
+  }
+  return 'pandora_classic';
+}
+
+export function moveThemeToCategory(
+  themes: KeyboardTheme[],
+  themeId: string,
+  targetCategory: string
+): KeyboardTheme[] {
+  return themes.map((t) => (t.id === themeId ? { ...t, category: targetCategory } : t));
+}
+
 export function filterThemesForTalGolCategory(
   themes: KeyboardTheme[],
   category: string
 ): KeyboardTheme[] {
   if (category === 'nature') {
-    const natureThemes = themes.filter(
-      (t) =>
-        t.category === 'nature' ||
-        (t.themeVariant && NATURE_THEME_VARIANTS.has(t.themeVariant))
-    );
+    const natureThemes = themes.filter((t) => getEffectiveThemeCategory(t) === 'nature');
     return [...natureThemes].sort((a, b) => {
       if (a.id === 'theme-nature-dewdrop-crystal') return -1;
       if (b.id === 'theme-nature-dewdrop-crystal') return 1;
       return 0;
     });
   }
-  return themes.filter((t) => t.category === category);
+  return themes.filter((t) => getEffectiveThemeCategory(t) === category);
 }
 
 export function applyThemeWithRecommendedBundle(

@@ -1,5 +1,6 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { memo, useMemo, useRef, useState } from 'react';
 import {
+  ArrowRightLeft,
   Check,
   Copy,
   Download,
@@ -28,6 +29,8 @@ import { downloadJsonFile } from '../../utils/storage';
 import {
   applyThemeWithRecommendedBundle,
   filterThemesForTalGolCategory,
+  getEffectiveThemeCategory,
+  moveThemeToCategory,
 } from '../../utils/themePresetBundles';
 import {
   DewdropClipboardBubbleSvg,
@@ -194,6 +197,7 @@ const PandoraMiniKeyboardCardPreview: React.FC<{
     theme.themeVariant === 'neon_rgb_edge' ? MINI_PREVIEW_ROWS.slice(1) : MINI_PREVIEW_ROWS;
 
   const isDualMini = theme.recommendedTopShape === 'dual_toolbar_bar';
+  const isSingleMini = theme.recommendedTopShape === 'single_dewdrop_bar';
 
   return (
     <div className="relative rounded-xl overflow-hidden border border-slate-200/80 p-2 space-y-1">
@@ -235,6 +239,18 @@ const PandoraMiniKeyboardCardPreview: React.FC<{
               v
             </span>
           </div>
+        </div>
+      ) : isSingleMini ? (
+        <div
+          className="relative z-10 h-5 px-2 rounded-full flex items-center justify-between text-[8px] font-bold border border-white/90 text-slate-900"
+          style={{
+            background:
+              'linear-gradient(180deg, rgba(228,247,255,0.92) 0%, rgba(160,222,255,0.84) 55%, rgba(212,243,255,0.90) 100%)',
+          }}
+        >
+          <DewdropTalGolEmblemSvg className="w-3.5 h-3.5" />
+          <span>বাংলা | ভালো | সুন্দর</span>
+          <DewdropSettingsBubbleSvg className="w-3.5 h-3.5" />
         </div>
       ) : (
         <div
@@ -317,7 +333,7 @@ const PandoraMiniKeyboardCardPreview: React.FC<{
   );
 };
 
-export const TalGolThemesTab: React.FC<TalGolThemesTabProps> = ({
+export const TalGolThemesTab: React.FC<TalGolThemesTabProps> = memo(({
   state,
   activePreviewLayoutId,
   onUpdateState,
@@ -372,6 +388,23 @@ export const TalGolThemesTab: React.FC<TalGolThemesTabProps> = ({
     [state.themes]
   );
 
+  const selectedCategoryThemes = useMemo(
+    () => filterThemesForTalGolCategory(state.themes, selectedCategory),
+    [state.themes, selectedCategory]
+  );
+
+  const categoryCounts = useMemo(() => {
+    const counts: Record<string, number> = {};
+    for (const cat of TALGOL_THEME_CATEGORIES) {
+      counts[cat.id] = 0;
+    }
+    for (const theme of state.themes) {
+      const eff = getEffectiveThemeCategory(theme);
+      counts[eff] = (counts[eff] ?? 0) + 1;
+    }
+    return counts;
+  }, [state.themes]);
+
   const applyTheme = (theme: KeyboardTheme) => {
     onUpdateState((prev) => applyThemeWithRecommendedBundle(prev, theme));
     setPreviewThemeId(theme.id);
@@ -391,6 +424,15 @@ export const TalGolThemesTab: React.FC<TalGolThemesTabProps> = ({
       ...prev,
       themes: prev.themes.map((t) => (t.id === themeId ? { ...t, isFavorite: !t.isFavorite } : t)),
     }));
+  };
+
+  const handleMoveThemeCategory = (theme: KeyboardTheme, targetCategory: TalGolThemeCategoryId) => {
+    const targetMeta = TALGOL_THEME_CATEGORIES.find((c) => c.id === targetCategory);
+    onUpdateState((prev) => ({
+      ...prev,
+      themes: moveThemeToCategory(prev.themes, theme.id, targetCategory),
+    }));
+    flash(`Moved "${theme.name}" to ${targetMeta?.label ?? targetCategory}`);
   };
 
   const duplicateScheme = (theme: KeyboardTheme) => {
@@ -617,6 +659,10 @@ export const TalGolThemesTab: React.FC<TalGolThemesTabProps> = ({
         <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1 pt-1 border-t border-slate-100">
           {TALGOL_THEME_CATEGORIES.map((cat) => {
             const active = selectedCategory === cat.id;
+            const catCount =
+              cat.id === 'pandora_classic'
+                ? state.themes.length
+                : categoryCounts[cat.id] ?? 0;
             return (
               <button
                 key={cat.id}
@@ -629,6 +675,7 @@ export const TalGolThemesTab: React.FC<TalGolThemesTabProps> = ({
                 }`}
               >
                 {cat.label}
+                {catCount > 0 ? ` (${catCount})` : ''}
               </button>
             );
           })}
@@ -766,6 +813,7 @@ export const TalGolThemesTab: React.FC<TalGolThemesTabProps> = ({
               {filteredClassicThemes.map((theme) => {
                 const isActive = theme.id === state.activeThemeId;
                 const isPreviewSelected = theme.id === selectedPreviewTheme.id;
+                const currentCat = getEffectiveThemeCategory(theme) as TalGolThemeCategoryId;
                 return (
                   <div
                     key={theme.id}
@@ -818,59 +866,85 @@ export const TalGolThemesTab: React.FC<TalGolThemesTabProps> = ({
                     </div>
 
                     <div
-                      className="flex items-center justify-between gap-2 pt-2 border-t border-slate-100"
+                      className="flex flex-col gap-2.5 pt-2 border-t border-slate-100"
                       onClick={(e) => e.stopPropagation()}
                     >
-                      <div className="flex items-center gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => duplicateScheme(theme)}
-                          className="px-3 py-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-xs font-semibold text-slate-700 flex items-center gap-1.5 whitespace-nowrap shrink-0"
-                          title="Save editable copy"
-                        >
-                          <Copy className="w-3.5 h-3.5" />
-                          Copy
-                        </button>
-                        {(theme.source === 'custom' || theme.source === 'playstore') && (
-                          <button
-                            type="button"
-                            onClick={() => deleteCustomTheme(theme.id)}
-                            className="p-2 rounded-xl border border-slate-200 text-slate-400 hover:text-rose-600 hover:border-rose-200 transition-colors shrink-0"
-                            title="Delete Custom Theme"
+                      <div className="flex items-center justify-between gap-2">
+                        <label className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-600 flex-1 min-w-0">
+                          <ArrowRightLeft className="w-3.5 h-3.5 text-teal-600 shrink-0" />
+                          <span className="shrink-0">Move to:</span>
+                          <select
+                            aria-label={`Move ${theme.name} to category`}
+                            value={currentCat}
+                            onChange={(e) =>
+                              handleMoveThemeCategory(
+                                theme,
+                                e.target.value as TalGolThemeCategoryId
+                              )
+                            }
+                            className="flex-1 min-w-0 rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-[11px] font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-teal-500/30"
                           >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        )}
+                            {TALGOL_THEME_CATEGORIES.map((catOption) => (
+                              <option key={catOption.id} value={catOption.id}>
+                                {catOption.label}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
                       </div>
 
-                      <div className="flex items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            selectForPreview(theme);
-                            setFullScreenPreviewTarget({
-                              theme,
-                              particleOverlay: 'none',
-                            });
-                          }}
-                          className="px-3 py-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-xs font-semibold text-slate-700 flex items-center gap-1.5 whitespace-nowrap shrink-0"
-                        >
-                          <Eye className="w-3.5 h-3.5" />
-                          Preview
-                        </button>
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => duplicateScheme(theme)}
+                            className="px-3 py-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-xs font-semibold text-slate-700 flex items-center gap-1.5 whitespace-nowrap shrink-0"
+                            title="Save editable copy"
+                          >
+                            <Copy className="w-3.5 h-3.5" />
+                            Copy
+                          </button>
+                          {(theme.source === 'custom' || theme.source === 'playstore') && (
+                            <button
+                              type="button"
+                              onClick={() => deleteCustomTheme(theme.id)}
+                              className="p-2 rounded-xl border border-slate-200 text-slate-400 hover:text-rose-600 hover:border-rose-200 transition-colors shrink-0"
+                              title="Delete Custom Theme"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        </div>
 
-                        <button
-                          type="button"
-                          onClick={() => applyTheme(theme)}
-                          className={`px-4 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 min-h-[40px] transition-colors ${
-                            isActive
-                              ? 'bg-teal-600 text-white'
-                              : 'bg-slate-900 hover:bg-slate-800 text-white'
-                          }`}
-                        >
-                          <Check className="w-3.5 h-3.5" />
-                          {isActive ? 'Applied' : 'Apply'}
-                        </button>
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              selectForPreview(theme);
+                              setFullScreenPreviewTarget({
+                                theme,
+                                particleOverlay: 'none',
+                              });
+                            }}
+                            className="px-3 py-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-xs font-semibold text-slate-700 flex items-center gap-1.5 whitespace-nowrap shrink-0"
+                          >
+                            <Eye className="w-3.5 h-3.5" />
+                            Preview
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => applyTheme(theme)}
+                            className={`px-4 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 min-h-[40px] transition-colors ${
+                              isActive
+                                ? 'bg-teal-600 text-white'
+                                : 'bg-slate-900 hover:bg-slate-800 text-white'
+                            }`}
+                          >
+                            <Check className="w-3.5 h-3.5" />
+                            {isActive ? 'Applied' : 'Apply'}
+                          </button>
+                        </div>
                       </div>
                     </div>
                   </div>
@@ -883,18 +957,139 @@ export const TalGolThemesTab: React.FC<TalGolThemesTabProps> = ({
 
       {/* Category 2: Pandora animated */}
       {selectedCategory === 'pandora_animated' && (
-        <PandoraAnimatedTab
-          state={state}
-          onUpdateState={onUpdateState}
-          onPreviewPreset={(preset) => {
-            const tempTheme = buildTempThemeFromPreset(preset);
-            setFullScreenPreviewTarget({
-              theme: tempTheme,
-              particleOverlay: preset.particleOverlay,
-              animatedPreset: preset,
-            });
-          }}
-        />
+        <div className="space-y-4">
+          {selectedCategoryThemes.length > 0 && (
+            <div className="space-y-3">
+              <h2 className="text-sm font-bold text-slate-900">
+                Moved to Pandora animated ({selectedCategoryThemes.length})
+              </h2>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {selectedCategoryThemes.map((theme) => {
+                  const isActive = theme.id === state.activeThemeId;
+                  const isPreviewSelected = theme.id === selectedPreviewTheme.id;
+                  const currentCat = getEffectiveThemeCategory(theme) as TalGolThemeCategoryId;
+                  return (
+                    <div
+                      key={theme.id}
+                      onClick={() => selectForPreview(theme)}
+                      className={`cursor-pointer bg-white rounded-2xl border p-4 flex flex-col justify-between gap-4 transition-all ${
+                        isActive
+                          ? 'border-teal-600 ring-2 ring-teal-500/20'
+                          : isPreviewSelected
+                          ? 'border-indigo-500 ring-2 ring-indigo-500/15'
+                          : 'border-slate-200 hover:border-slate-300'
+                      }`}
+                    >
+                      <div className="space-y-3">
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-2">
+                              <h3 className="text-base font-bold text-slate-900 truncate">
+                                {theme.name}
+                              </h3>
+                              {isActive && (
+                                <span className="text-[11px] font-semibold text-teal-700 whitespace-nowrap">
+                                  · Active
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              toggleFavorite(theme.id);
+                            }}
+                            className={`p-2 rounded-xl border transition-colors shrink-0 ${
+                              theme.isFavorite
+                                ? 'text-rose-500 bg-rose-50 border-rose-200'
+                                : 'text-slate-400 border-slate-200 hover:text-rose-500'
+                            }`}
+                            title="Toggle Favorite"
+                          >
+                            <Heart className={`w-4 h-4 ${theme.isFavorite ? 'fill-current' : ''}`} />
+                          </button>
+                        </div>
+                        <PandoraMiniKeyboardCardPreview theme={theme} />
+                      </div>
+                      <div
+                        className="flex flex-col gap-2.5 pt-2 border-t border-slate-100"
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        <label className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-600">
+                          <ArrowRightLeft className="w-3.5 h-3.5 text-teal-600 shrink-0" />
+                          <span className="shrink-0">Move to:</span>
+                          <select
+                            aria-label={`Move ${theme.name} to category`}
+                            value={currentCat}
+                            onChange={(e) =>
+                              handleMoveThemeCategory(
+                                theme,
+                                e.target.value as TalGolThemeCategoryId
+                              )
+                            }
+                            className="flex-1 min-w-0 rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-[11px] font-semibold text-slate-800"
+                          >
+                            {TALGOL_THEME_CATEGORIES.map((catOption) => (
+                              <option key={catOption.id} value={catOption.id}>
+                                {catOption.label}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                        <div className="flex items-center justify-between gap-2">
+                          <button
+                            type="button"
+                            onClick={() => duplicateScheme(theme)}
+                            className="px-3 py-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-xs font-semibold text-slate-700 flex items-center gap-1.5 whitespace-nowrap shrink-0"
+                          >
+                            <Copy className="w-3.5 h-3.5" />
+                            Copy
+                          </button>
+                          <div className="flex items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                selectForPreview(theme);
+                                setFullScreenPreviewTarget({ theme, particleOverlay: 'none' });
+                              }}
+                              className="px-3 py-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-xs font-semibold text-slate-700 flex items-center gap-1.5"
+                            >
+                              <Eye className="w-3.5 h-3.5" />
+                              Preview
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => applyTheme(theme)}
+                              className={`px-4 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 min-h-[40px] ${
+                                isActive ? 'bg-teal-600 text-white' : 'bg-slate-900 hover:bg-slate-800 text-white'
+                              }`}
+                            >
+                              <Check className="w-3.5 h-3.5" />
+                              {isActive ? 'Applied' : 'Apply'}
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+          <PandoraAnimatedTab
+            state={state}
+            onUpdateState={onUpdateState}
+            onPreviewPreset={(preset) => {
+              const tempTheme = buildTempThemeFromPreset(preset);
+              setFullScreenPreviewTarget({
+                theme: tempTheme,
+                particleOverlay: preset.particleOverlay,
+                animatedPreset: preset,
+              });
+            }}
+          />
+        </div>
       )}
 
       {/* Category 3: Nature */}
@@ -918,147 +1113,341 @@ export const TalGolThemesTab: React.FC<TalGolThemesTabProps> = ({
             </button>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {natureThemes.map((theme) => {
-              const isActive = theme.id === state.activeThemeId;
-              const isPreviewSelected = theme.id === selectedPreviewTheme.id;
-              return (
-                <div
-                  key={theme.id}
-                  onClick={() => selectForPreview(theme)}
-                  className={`cursor-pointer bg-white rounded-2xl border p-4 flex flex-col justify-between gap-4 transition-all ${
-                    isActive
-                      ? 'border-teal-600 ring-2 ring-teal-500/20'
-                      : isPreviewSelected
-                      ? 'border-indigo-500 ring-2 ring-indigo-500/15'
-                      : 'border-slate-200 hover:border-slate-300'
-                  }`}
-                >
-                  <div className="space-y-3">
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <h3 className="text-base font-bold text-slate-900 truncate">
-                            {theme.name}
-                          </h3>
-                          {theme.recommendedTopShape === 'dual_toolbar_bar' && (
-                            <span className="px-2 py-0.5 rounded-md bg-sky-100 text-sky-800 text-[10px] font-bold">
-                              Dual Bar + Crystal
-                            </span>
-                          )}
-                          {isActive && (
-                            <span className="text-[11px] font-semibold text-teal-700 whitespace-nowrap">
-                              · Active
-                            </span>
-                          )}
+          {natureThemes.length === 0 ? (
+            <div className="bg-white border border-dashed border-emerald-300 rounded-2xl p-6 text-center text-xs text-slate-600">
+              এই ক্যাটাগরিতে বর্তমানে কোনো থিম নেই। অন্য ক্যাটাগরি থেকে মুভ করে আনতে পারেন।
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {natureThemes.map((theme) => {
+                const isActive = theme.id === state.activeThemeId;
+                const isPreviewSelected = theme.id === selectedPreviewTheme.id;
+                const currentCat = getEffectiveThemeCategory(theme) as TalGolThemeCategoryId;
+                return (
+                  <div
+                    key={theme.id}
+                    onClick={() => selectForPreview(theme)}
+                    className={`cursor-pointer bg-white rounded-2xl border p-4 flex flex-col justify-between gap-4 transition-all ${
+                      isActive
+                        ? 'border-teal-600 ring-2 ring-teal-500/20'
+                        : isPreviewSelected
+                        ? 'border-indigo-500 ring-2 ring-indigo-500/15'
+                        : 'border-slate-200 hover:border-slate-300'
+                    }`}
+                  >
+                    <div className="space-y-3">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <h3 className="text-base font-bold text-slate-900 truncate">
+                              {theme.name}
+                            </h3>
+                            {theme.recommendedTopShape === 'dual_toolbar_bar' && (
+                              <span className="px-2 py-0.5 rounded-md bg-sky-100 text-sky-800 text-[10px] font-bold">
+                                Dual Bar + Crystal
+                              </span>
+                            )}
+                            {isActive && (
+                              <span className="text-[11px] font-semibold text-teal-700 whitespace-nowrap">
+                                · Active
+                              </span>
+                            )}
+                          </div>
                         </div>
+
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            toggleFavorite(theme.id);
+                          }}
+                          className={`p-2 rounded-xl border transition-colors shrink-0 ${
+                            theme.isFavorite
+                              ? 'text-rose-500 bg-rose-50 border-rose-200'
+                              : 'text-slate-400 border-slate-200 hover:text-rose-500'
+                          }`}
+                          title="Toggle Favorite"
+                        >
+                          <Heart className={`w-4 h-4 ${theme.isFavorite ? 'fill-current' : ''}`} />
+                        </button>
                       </div>
 
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          toggleFavorite(theme.id);
-                        }}
-                        className={`p-2 rounded-xl border transition-colors shrink-0 ${
-                          theme.isFavorite
-                            ? 'text-rose-500 bg-rose-50 border-rose-200'
-                            : 'text-slate-400 border-slate-200 hover:text-rose-500'
-                        }`}
-                        title="Toggle Favorite"
-                      >
-                        <Heart className={`w-4 h-4 ${theme.isFavorite ? 'fill-current' : ''}`} />
-                      </button>
+                      <PandoraMiniKeyboardCardPreview theme={theme} />
                     </div>
 
-                    <PandoraMiniKeyboardCardPreview theme={theme} />
-                  </div>
-
-                  <div
-                    className="flex items-center justify-between gap-2 pt-2 border-t border-slate-100"
-                    onClick={(e) => e.stopPropagation()}
-                  >
-                    <button
-                      type="button"
-                      onClick={() => duplicateScheme(theme)}
-                      className="px-3 py-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-xs font-semibold text-slate-700 flex items-center gap-1.5 whitespace-nowrap shrink-0"
-                      title="Save editable copy"
+                    <div
+                      className="flex flex-col gap-2.5 pt-2 border-t border-slate-100"
+                      onClick={(e) => e.stopPropagation()}
                     >
-                      <Copy className="w-3.5 h-3.5" />
-                      Copy
-                    </button>
+                      <label className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-600">
+                        <ArrowRightLeft className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+                        <span className="shrink-0">Move to:</span>
+                        <select
+                          aria-label={`Move ${theme.name} to category`}
+                          value={currentCat}
+                          onChange={(e) =>
+                            handleMoveThemeCategory(
+                              theme,
+                              e.target.value as TalGolThemeCategoryId
+                            )
+                          }
+                          className="flex-1 min-w-0 rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-[11px] font-semibold text-slate-800"
+                        >
+                          {TALGOL_THEME_CATEGORIES.map((catOption) => (
+                            <option key={catOption.id} value={catOption.id}>
+                              {catOption.label}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
 
-                    <div className="flex items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          selectForPreview(theme);
-                          setFullScreenPreviewTarget({
-                            theme,
-                            particleOverlay: 'none',
-                          });
-                        }}
-                        className="px-3 py-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-xs font-semibold text-slate-700 flex items-center gap-1.5 whitespace-nowrap shrink-0"
-                      >
-                        <Eye className="w-3.5 h-3.5" />
-                        Preview
-                      </button>
+                      <div className="flex items-center justify-between gap-2">
+                        <button
+                          type="button"
+                          onClick={() => duplicateScheme(theme)}
+                          className="px-3 py-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-xs font-semibold text-slate-700 flex items-center gap-1.5 whitespace-nowrap shrink-0"
+                          title="Save editable copy"
+                        >
+                          <Copy className="w-3.5 h-3.5" />
+                          Copy
+                        </button>
 
-                      <button
-                        type="button"
-                        onClick={() => applyTheme(theme)}
-                        className={`px-4 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 min-h-[40px] transition-colors ${
-                          isActive
-                            ? 'bg-teal-600 text-white'
-                            : 'bg-slate-900 hover:bg-slate-800 text-white'
-                        }`}
-                      >
-                        <Check className="w-3.5 h-3.5" />
-                        {isActive ? 'Applied' : 'Apply'}
-                      </button>
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              selectForPreview(theme);
+                              setFullScreenPreviewTarget({
+                                theme,
+                                particleOverlay: 'none',
+                              });
+                            }}
+                            className="px-3 py-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-xs font-semibold text-slate-700 flex items-center gap-1.5 whitespace-nowrap shrink-0"
+                          >
+                            <Eye className="w-3.5 h-3.5" />
+                            Preview
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => applyTheme(theme)}
+                            className={`px-4 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 min-h-[40px] transition-colors ${
+                              isActive
+                                ? 'bg-teal-600 text-white'
+                                : 'bg-slate-900 hover:bg-slate-800 text-white'
+                            }`}
+                          >
+                            <Check className="w-3.5 h-3.5" />
+                            {isActive ? 'Applied' : 'Apply'}
+                          </button>
+                        </div>
+                      </div>
                     </div>
                   </div>
-                </div>
-              );
-            })}
-          </div>
+                );
+              })}
+            </div>
+          )}
         </div>
       )}
 
-      {/* Categories 4–13: Empty Store Categories Ready for Future Packs */}
+      {/* Categories 4–13: Render All Moved / Assigned Themes + Empty Fallback */}
       {selectedCategory !== 'pandora_classic' &&
         selectedCategory !== 'pandora_animated' &&
-        selectedCategory !== 'nature' && (
-        <div className="bg-violet-50/45 border border-dashed border-violet-300 rounded-2xl p-8 text-center space-y-3">
-          <div className="w-12 h-12 rounded-2xl bg-slate-100 text-slate-600 flex items-center justify-center mx-auto">
-            <Layers className="w-6 h-6" />
+        selectedCategory !== 'nature' &&
+        (selectedCategoryThemes.length > 0 ? (
+          <div className="space-y-4">
+            <div className="bg-violet-50/55 border border-violet-200 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="text-sm font-bold text-slate-900">
+                  {activeCategoryMeta.label} ({selectedCategoryThemes.length})
+                </h2>
+                <p className="text-xs text-slate-600 mt-0.5">{activeCategoryMeta.subtitle}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSelectedCategory('pandora_classic')}
+                className="px-3 py-1.5 rounded-xl bg-white border border-violet-200 hover:bg-violet-50 text-xs font-semibold text-violet-900"
+              >
+                + আরো থিম আনুন
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {selectedCategoryThemes.map((theme) => {
+                const isActive = theme.id === state.activeThemeId;
+                const isPreviewSelected = theme.id === selectedPreviewTheme.id;
+                const currentCat = getEffectiveThemeCategory(theme) as TalGolThemeCategoryId;
+                return (
+                  <div
+                    key={theme.id}
+                    onClick={() => selectForPreview(theme)}
+                    className={`cursor-pointer bg-white rounded-2xl border p-4 flex flex-col justify-between gap-4 transition-all ${
+                      isActive
+                        ? 'border-teal-600 ring-2 ring-teal-500/20'
+                        : isPreviewSelected
+                        ? 'border-indigo-500 ring-2 ring-indigo-500/15'
+                        : 'border-slate-200 hover:border-slate-300'
+                    }`}
+                  >
+                    <div className="space-y-3">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2">
+                            <h3 className="text-base font-bold text-slate-900 truncate">
+                              {theme.name}
+                            </h3>
+                            {isActive ? (
+                              <span className="text-[11px] font-semibold text-teal-700 whitespace-nowrap">
+                                · Active
+                              </span>
+                            ) : isPreviewSelected ? (
+                              <span className="text-[11px] font-semibold text-indigo-700 whitespace-nowrap">
+                                · Previewing
+                              </span>
+                            ) : null}
+                          </div>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            toggleFavorite(theme.id);
+                          }}
+                          className={`p-2 rounded-xl border transition-colors shrink-0 ${
+                            theme.isFavorite
+                              ? 'text-rose-500 bg-rose-50 border-rose-200'
+                              : 'text-slate-400 border-slate-200 hover:text-rose-500'
+                          }`}
+                          title="Toggle Favorite"
+                        >
+                          <Heart className={`w-4 h-4 ${theme.isFavorite ? 'fill-current' : ''}`} />
+                        </button>
+                      </div>
+
+                      <PandoraMiniKeyboardCardPreview theme={theme} />
+                    </div>
+
+                    <div
+                      className="flex flex-col gap-2.5 pt-2 border-t border-slate-100"
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      <label className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-600">
+                        <ArrowRightLeft className="w-3.5 h-3.5 text-violet-600 shrink-0" />
+                        <span className="shrink-0">Move to:</span>
+                        <select
+                          aria-label={`Move ${theme.name} to category`}
+                          value={currentCat}
+                          onChange={(e) =>
+                            handleMoveThemeCategory(
+                              theme,
+                              e.target.value as TalGolThemeCategoryId
+                            )
+                          }
+                          className="flex-1 min-w-0 rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-[11px] font-semibold text-slate-800"
+                        >
+                          {TALGOL_THEME_CATEGORIES.map((catOption) => (
+                            <option key={catOption.id} value={catOption.id}>
+                              {catOption.label}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => duplicateScheme(theme)}
+                            className="px-3 py-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-xs font-semibold text-slate-700 flex items-center gap-1.5 whitespace-nowrap shrink-0"
+                            title="Save editable copy"
+                          >
+                            <Copy className="w-3.5 h-3.5" />
+                            Copy
+                          </button>
+                          {(theme.source === 'custom' || theme.source === 'playstore') && (
+                            <button
+                              type="button"
+                              onClick={() => deleteCustomTheme(theme.id)}
+                              className="p-2 rounded-xl border border-slate-200 text-slate-400 hover:text-rose-600 hover:border-rose-200 transition-colors shrink-0"
+                              title="Delete Custom Theme"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
+                        </div>
+
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              selectForPreview(theme);
+                              setFullScreenPreviewTarget({
+                                theme,
+                                particleOverlay: 'none',
+                              });
+                            }}
+                            className="px-3 py-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-xs font-semibold text-slate-700 flex items-center gap-1.5 whitespace-nowrap shrink-0"
+                          >
+                            <Eye className="w-3.5 h-3.5" />
+                            Preview
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => applyTheme(theme)}
+                            className={`px-4 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 min-h-[40px] transition-colors ${
+                              isActive
+                                ? 'bg-teal-600 text-white'
+                                : 'bg-slate-900 hover:bg-slate-800 text-white'
+                            }`}
+                          >
+                            <Check className="w-3.5 h-3.5" />
+                            {isActive ? 'Applied' : 'Apply'}
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
           </div>
-          <h2 className="text-base font-bold text-slate-900">{activeCategoryMeta.label}</h2>
-          <div className="flex flex-wrap items-center justify-center gap-2">
-            <button
-              type="button"
-              onClick={() => setSelectedCategory('pandora_classic')}
-              className="px-3.5 py-2 rounded-xl bg-teal-600 text-white text-xs font-semibold"
-            >
-              Pandora classic
-            </button>
-            <button
-              type="button"
-              onClick={() => setSelectedCategory('nature')}
-              className="px-3.5 py-2 rounded-xl bg-emerald-600 text-white text-xs font-semibold"
-            >
-              Nature
-            </button>
-            <button
-              type="button"
-              onClick={() => setSelectedCategory('pandora_animated')}
-              className="px-3.5 py-2 rounded-xl bg-fuchsia-600 text-white text-xs font-semibold"
-            >
-              Pandora animated
-            </button>
+        ) : (
+          <div className="bg-violet-50/45 border border-dashed border-violet-300 rounded-2xl p-8 text-center space-y-3">
+            <div className="w-12 h-12 rounded-2xl bg-slate-100 text-slate-600 flex items-center justify-center mx-auto">
+              <Layers className="w-6 h-6" />
+            </div>
+            <h2 className="text-base font-bold text-slate-900">{activeCategoryMeta.label}</h2>
+            <p className="text-xs text-slate-600 max-w-md mx-auto">
+              অন্য যেকোনো ক্যাটাগরির থিম কার্ড থেকে &ldquo;Move to&rdquo; ব্যবহার করে সহজেই এখানে থিম মুভ করে রাখতে পারবেন।
+            </p>
+            <div className="flex flex-wrap items-center justify-center gap-2">
+              <button
+                type="button"
+                onClick={() => setSelectedCategory('pandora_classic')}
+                className="px-3.5 py-2 rounded-xl bg-teal-600 text-white text-xs font-semibold"
+              >
+                Pandora classic
+              </button>
+              <button
+                type="button"
+                onClick={() => setSelectedCategory('nature')}
+                className="px-3.5 py-2 rounded-xl bg-emerald-600 text-white text-xs font-semibold"
+              >
+                Nature
+              </button>
+              <button
+                type="button"
+                onClick={() => setSelectedCategory('pandora_animated')}
+                className="px-3.5 py-2 rounded-xl bg-fuchsia-600 text-white text-xs font-semibold"
+              >
+                Pandora animated
+              </button>
+            </div>
           </div>
-        </div>
-      )}
+        ))}
 
       {/* Compact Keyboard-Only Preview Modal (Keyboard + Apply below) */}
       <CompactKeyboardPreviewModal
@@ -1086,4 +1475,4 @@ export const TalGolThemesTab: React.FC<TalGolThemesTabProps> = ({
       />
     </div>
   );
-};
+});

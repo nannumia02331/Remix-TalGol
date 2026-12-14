@@ -27,6 +27,13 @@ const dbCache: Partial<Record<SuggestionLang, Database>> = {};
 const dbLoadPromises: Partial<Record<SuggestionLang, Promise<Database | null>>> = {};
 const listeners = new Set<() => void>();
 
+const MAX_SUGGESTION_CACHE = 64;
+const suggestionQueryCache = new Map<string, string[]>();
+
+export function clearSuggestionQueryCache(): void {
+  suggestionQueryCache.clear();
+}
+
 export function onSuggestionDbReady(cb: () => void): () => void {
   listeners.add(cb);
   return () => {
@@ -35,6 +42,7 @@ export function onSuggestionDbReady(cb: () => void): () => void {
 }
 
 function notifyDbReady(): void {
+  suggestionQueryCache.clear();
   listeners.forEach((cb) => {
     try {
       cb();
@@ -313,15 +321,37 @@ export function queryWordSuggestionsSync(
   guessMissingLetters = true,
   limit = 10
 ): string[] {
-  // 1. Prefer native Android SQLite database query inside IME WebView
   const nativeConn = getNativeImeConnection();
+  const hasNative = Boolean(nativeConn?.queryWordSuggestions);
+  const db = dbCache[lang];
+  const cacheKey = `${lang}|${typedWord}|${guessMissingLetters ? 1 : 0}|${limit}|${hasNative ? 'n' : db ? 'd' : 'f'}`;
+  const cached = suggestionQueryCache.get(cacheKey);
+  if (cached) {
+    // Refresh insertion order for LRU behavior
+    suggestionQueryCache.delete(cacheKey);
+    suggestionQueryCache.set(cacheKey, cached);
+    return cached;
+  }
+
+  const writeCache = (res: string[]): string[] => {
+    if (suggestionQueryCache.size >= MAX_SUGGESTION_CACHE) {
+      const oldestKey = suggestionQueryCache.keys().next().value;
+      if (oldestKey !== undefined) {
+        suggestionQueryCache.delete(oldestKey);
+      }
+    }
+    suggestionQueryCache.set(cacheKey, res);
+    return res;
+  };
+
+  // 1. Prefer native Android SQLite database query inside IME WebView
   if (nativeConn?.queryWordSuggestions) {
     try {
       const raw = nativeConn.queryWordSuggestions(lang, typedWord, guessMissingLetters, limit);
       if (raw) {
         const parsed = JSON.parse(raw);
         if (Array.isArray(parsed)) {
-          return parsed.filter((x): x is string => typeof x === 'string');
+          return writeCache(parsed.filter((x): x is string => typeof x === 'string'));
         }
       }
     } catch {
@@ -330,10 +360,9 @@ export function queryWordSuggestionsSync(
   }
 
   // 2. Query SQL.js loaded English.db / bengali.db
-  const db = dbCache[lang];
   if (db) {
     try {
-      return queryDatabaseDirect(db, lang, typedWord, guessMissingLetters, limit);
+      return writeCache(queryDatabaseDirect(db, lang, typedWord, guessMissingLetters, limit));
     } catch {
       // fallback below
     }
@@ -344,7 +373,7 @@ export function queryWordSuggestionsSync(
   // 3. Instant warm startup fallback while .db initializes (~40ms)
   const quickPool = lang === 'bn' ? BENGALI_QUICK_FALLBACK : ENGLISH_QUICK_FALLBACK;
   const trimmed = typedWord.trim();
-  if (!trimmed) return quickPool.slice(0, limit);
+  if (!trimmed) return writeCache(quickPool.slice(0, limit));
   const q = lang === 'en' ? trimmed.toLowerCase() : trimmed;
   const qChars = Array.from(q);
   const qSkel = lang === 'en' ? englishSkeleton(q) : bengaliSkeleton(q);
@@ -374,5 +403,5 @@ export function queryWordSuggestionsSync(
     .sort((a, b) => b.score - a.score)
     .map((x) => applyTypedCase(x.word, trimmed, lang));
 
-  return scored.slice(0, limit);
+  return writeCache(scored.slice(0, limit));
 }

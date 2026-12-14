@@ -222,7 +222,8 @@ export const KeyboardTopOutlineEffect: React.FC<LiveTopOutlineProps> = ({
     topShape === 'floating_ribbon' ||
     topShape === 'twin_pods' ||
     topShape === 'notch_capsule' ||
-    topShape === 'dual_toolbar_bar'
+    topShape === 'dual_toolbar_bar' ||
+    topShape === 'single_dewdrop_bar'
       ? 'rounded-full'
       : topShape === 'crown_arch' || topShape === 'scallop_lace'
       ? 'rounded-t-[44px]'
@@ -1411,6 +1412,34 @@ export const TopShapeThumbnail: React.FC<{ shape: KeyboardTopShape }> = ({
         <circle cx={113} cy={30} r={3.6} fill="#0EA5E9" />
         {/* Key rows */}
         {renderKeyGrid(39)}
+      </svg>
+    );
+  }
+
+  if (shape === 'single_dewdrop_bar') {
+    return (
+      <svg viewBox="0 0 132 82" className="w-full h-20">
+        <defs>
+          <linearGradient id="thumb-single-dew-bg" x1="0%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" stopColor="#7DD3FC" />
+            <stop offset="55%" stopColor="#86EFAC" />
+            <stop offset="100%" stopColor="#38BDF8" />
+          </linearGradient>
+        </defs>
+        <rect x={8} y={6} width={116} height={72} rx={8} fill="url(#thumb-single-dew-bg)" fillOpacity="0.42" />
+        {/* Unified Single Dewdrop Crystal Bar */}
+        <rect x={11} y={10} width={110} height={15} rx={7.5} fill="#E0F2FE" fillOpacity="0.94" stroke="#FFFFFF" strokeWidth="1.3" />
+        <circle cx={19} cy={17.5} r={4.4} fill="#2563EB" stroke="#FFFFFF" strokeWidth="0.9" />
+        <line x1={27} y1={13.5} x2={27} y2={21.5} stroke="#0284C7" strokeOpacity="0.45" strokeWidth="0.9" />
+        <rect x={31} y={16} width={14} height={3} rx={1.5} fill="#0F172A" fillOpacity="0.72" />
+        <line x1={49} y1={14} x2={49} y2={21} stroke="#0284C7" strokeOpacity="0.45" strokeWidth="0.8" />
+        <rect x={53} y={16} width={14} height={3} rx={1.5} fill="#0F172A" fillOpacity="0.72" />
+        <line x1={71} y1={14} x2={71} y2={21} stroke="#0284C7" strokeOpacity="0.45" strokeWidth="0.8" />
+        <rect x={75} y={16} width={14} height={3} rx={1.5} fill="#0F172A" fillOpacity="0.72" />
+        <circle cx={99} cy={17.5} r={3.6} fill="#FFFFFF" fillOpacity="0.9" stroke="#0EA5E9" strokeWidth="0.8" />
+        <circle cx={111} cy={17.5} r={3.8} fill="#0EA5E9" stroke="#FFFFFF" strokeWidth="0.8" />
+        {/* Key rows */}
+        {renderKeyGrid(30)}
       </svg>
     );
   }

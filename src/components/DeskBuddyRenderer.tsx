@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { memo } from 'react';
 import {
   DeskBuddyAccessory,
   DeskBuddyAction,
@@ -37,6 +37,33 @@ export const DESK_BUDDY_CATALOG: DeskBuddyCatalogItem[] = [
     defaultPrimaryColor: '#06B6D4',
     defaultOutfitColor: '#1E293B',
     defaultHasSunglasses: true,
+  },
+  {
+    id: 'gamer_boy_rgb',
+    name: 'RGB Gamer Boy',
+    bnTitle: 'হ্যান্ডসাম গেমার বয় (3x RGB)',
+    bnDesc: 'গেমিং চেয়ারে বসে ৩ গুণ চওড়া RGB কীবোর্ডে কী-পজিশন অনুযায়ী বাম ও ডান হাতে টাইপ করে',
+    badge: '3x RGB Boy',
+    defaultPrimaryColor: '#38BDF8',
+    defaultOutfitColor: '#1D4ED8',
+  },
+  {
+    id: 'gamer_girl_rgb',
+    name: 'RGB Gamer Girl',
+    bnTitle: 'কিউট গেমার গার্ল (3x RGB)',
+    bnDesc: 'গেমিং চেয়ারে বসে ৩ গুণ চওড়া RGB কীবোর্ডে বাম ও ডান হাতে স্মুথলি টাইপ করে',
+    badge: '3x RGB Girl',
+    defaultPrimaryColor: '#EC4899',
+    defaultOutfitColor: '#BE185D',
+  },
+  {
+    id: 'gamer_cat_rgb',
+    name: 'RGB Gamer Cat',
+    bnTitle: 'কিউট গেমার ক্যাট (3x RGB)',
+    bnDesc: 'গেমিং চেয়ারে বসে থাবা দিয়ে ৩ গুণ চওড়া RGB কীবোর্ডে কী-পজিশন অনুযায়ী টাইপ করে',
+    badge: '3x RGB Cat',
+    defaultPrimaryColor: '#A855F7',
+    defaultOutfitColor: '#4338CA',
   },
 ];
 
@@ -114,6 +141,7 @@ export interface DeskBuddyRendererProps {
   isTyping?: boolean;
   typingSpeedCps?: number;
   typingZone?: 'left' | 'center' | 'right';
+  typingXPct?: number;
   idleSubState?: BuddyIdleSubState;
   functionalReaction?: BuddyFunctionalReaction;
   activeActivity?: DeskBuddyAction;
@@ -121,12 +149,104 @@ export interface DeskBuddyRendererProps {
   className?: string;
 }
 
-function normalizeBuddyId(id: DeskBuddyId): 'talgol_photo_boy' | 'talgol_3d_boy' {
+export type NormalizedBuddyKind =
+  | 'talgol_photo_boy'
+  | 'talgol_3d_boy'
+  | 'gamer_boy_rgb'
+  | 'gamer_girl_rgb'
+  | 'gamer_cat_rgb';
+
+export function normalizeBuddyId(id: DeskBuddyId): NormalizedBuddyKind {
   if (id === 'talgol_3d_boy' || id === 'coder_girl') return 'talgol_3d_boy';
+  if (id === 'gamer_boy_rgb' || id === 'rgb_gamer_boy' || id === 'gamer_boy') {
+    return 'gamer_boy_rgb';
+  }
+  if (id === 'gamer_girl_rgb' || id === 'cute_girl_typer' || id === 'gamer_girl') {
+    return 'gamer_girl_rgb';
+  }
+  if (
+    id === 'gamer_cat_rgb' ||
+    id === 'cute_cat_typer' ||
+    id === 'bongo_cat' ||
+    id === 'pixel_cat' ||
+    id === 'white_kitten'
+  ) {
+    return 'gamer_cat_rgb';
+  }
   return 'talgol_photo_boy';
 }
 
-export const DeskBuddyRenderer: React.FC<DeskBuddyRendererProps> = ({
+export function isWideGamerBuddy(kind: NormalizedBuddyKind): boolean {
+  return (
+    kind === 'gamer_boy_rgb' ||
+    kind === 'gamer_girl_rgb' ||
+    kind === 'gamer_cat_rgb'
+  );
+}
+
+export function resolveBuddyHandKinematics(
+  typingZone: 'left' | 'center' | 'right',
+  typingXPct: number | undefined,
+  isTyping: boolean,
+  isWideGamer: boolean
+): {
+  leftHandTyping: boolean;
+  rightHandTyping: boolean;
+  leftHandShiftX: number;
+  rightHandShiftX: number;
+  activeKeyLocalX: number;
+  gazeShiftX: number;
+} {
+  const clampedPct =
+    typeof typingXPct === 'number' && Number.isFinite(typingXPct)
+      ? Math.max(4, Math.min(96, typingXPct))
+      : typingZone === 'left'
+      ? 22
+      : typingZone === 'right'
+      ? 78
+      : 50;
+
+  const effectiveZone: 'left' | 'center' | 'right' =
+    typeof typingXPct === 'number'
+      ? clampedPct < 45
+        ? 'left'
+        : clampedPct > 55
+        ? 'right'
+        : 'center'
+      : typingZone;
+
+  const leftHandTyping = isTyping && (effectiveZone === 'left' || effectiveZone === 'center');
+  const rightHandTyping = isTyping && (effectiveZone === 'right' || effectiveZone === 'center');
+
+  if (!isWideGamer) {
+    return {
+      leftHandTyping,
+      rightHandTyping,
+      leftHandShiftX: leftHandTyping && effectiveZone === 'left' ? -12 : 0,
+      rightHandShiftX: rightHandTyping && effectiveZone === 'right' ? 12 : 0,
+      activeKeyLocalX: effectiveZone === 'left' ? 22 : effectiveZone === 'right' ? 86 : 54,
+      gazeShiftX: effectiveZone === 'left' ? -3.2 : effectiveZone === 'right' ? 3.2 : 0,
+    };
+  }
+
+  // Wide 3x RGB keyboard spans x = -36 .. 162 (width = 198) in character coordinate space (center = 63)
+  const kbStartX = -36;
+  const kbWidth = 198;
+  const targetX = kbStartX + 10 + (clampedPct / 100) * (kbWidth - 20);
+  const restLeftX = 28;
+  const restRightX = 98;
+
+  return {
+    leftHandTyping,
+    rightHandTyping,
+    leftHandShiftX: isTyping && effectiveZone === 'left' ? Math.max(-54, Math.min(20, targetX - restLeftX)) : 0,
+    rightHandShiftX: isTyping && effectiveZone === 'right' ? Math.max(-20, Math.min(54, targetX - restRightX)) : 0,
+    activeKeyLocalX: targetX,
+    gazeShiftX: ((clampedPct - 50) / 50) * 4.5,
+  };
+}
+
+export const DeskBuddyRenderer: React.FC<DeskBuddyRendererProps> = memo(({
   buddyId,
   sizePx = 56,
   widthPx,
@@ -142,6 +262,7 @@ export const DeskBuddyRenderer: React.FC<DeskBuddyRendererProps> = ({
   isTyping = false,
   typingSpeedCps = 3,
   typingZone = 'center',
+  typingXPct,
   idleSubState = 'calm',
   functionalReaction = 'none',
   activeActivity = 'idle',
@@ -150,15 +271,20 @@ export const DeskBuddyRenderer: React.FC<DeskBuddyRendererProps> = ({
 }) => {
   if (buddyId === 'none') return null;
   const kind = normalizeBuddyId(buddyId);
+  const wideGamer = isWideGamerBuddy(kind);
   const speedScale = Math.max(0.45, Math.min(2.4, animationSpeed || 1));
   const tapSpeedMs = Math.max(
     110,
     Math.round((isTyping ? Math.max(150, 440 - typingSpeedCps * 28) : 900) / speedScale)
   );
-  const leftHandTyping = isTyping && (typingZone === 'left' || typingZone === 'center');
-  const rightHandTyping = isTyping && (typingZone === 'right' || typingZone === 'center');
-  const gazeShiftX = typingZone === 'left' ? -3.2 : typingZone === 'right' ? 3.2 : 0;
-  const handFocusOffset = typingZone === 'left' ? -7 : typingZone === 'right' ? 7 : 0;
+  const {
+    leftHandTyping,
+    rightHandTyping,
+    leftHandShiftX,
+    rightHandShiftX,
+    activeKeyLocalX,
+    gazeShiftX,
+  } = resolveBuddyHandKinematics(typingZone, typingXPct, isTyping, wideGamer);
 
   const isDancing =
     activeActivity === 'dance' ||
@@ -192,12 +318,15 @@ export const DeskBuddyRenderer: React.FC<DeskBuddyRendererProps> = ({
     ? 'cool_shades'
     : 'none';
 
-  const aspectW = 186;
+  const aspectW = wideGamer ? 240 : 186;
   const aspectH = 92;
-  const renderedWidth =
+  const baseWidth =
     typeof widthPx === 'number' && widthPx > 0
       ? Math.round(widthPx)
       : Math.round((sizePx * aspectW) / aspectH);
+  const renderedWidth = wideGamer
+    ? Math.max(Math.round(baseWidth * 1.38), Math.round((sizePx * aspectW) / aspectH))
+    : baseWidth;
 
   // Outfit color override or character native clothing
   const hasCustomOutfit = outfit !== 'none';
@@ -205,11 +334,31 @@ export const DeskBuddyRenderer: React.FC<DeskBuddyRendererProps> = ({
     ? outfitColor
     : kind === 'talgol_3d_boy'
     ? '#181B24'
+    : kind === 'gamer_boy_rgb'
+    ? '#1D4ED8'
+    : kind === 'gamer_girl_rgb'
+    ? '#DB2777'
+    : kind === 'gamer_cat_rgb'
+    ? '#4338CA'
     : '#5B1A78';
 
-  const skinColor = kind === 'talgol_3d_boy' ? '#F7C9AA' : '#ECC1A1';
+  const skinColor =
+    kind === 'gamer_cat_rgb'
+      ? '#FFF8F0'
+      : kind === 'gamer_girl_rgb'
+      ? '#FCE0D2'
+      : kind === 'gamer_boy_rgb'
+      ? '#F6CBB1'
+      : kind === 'talgol_3d_boy'
+      ? '#F7C9AA'
+      : '#ECC1A1';
 
-  const skinShade = '#DBA37E';
+  const skinShade =
+    kind === 'gamer_cat_rgb'
+      ? '#F3DFC8'
+      : kind === 'gamer_girl_rgb'
+      ? '#EBB39A'
+      : '#DBA37E';
 
   return (
     <div
@@ -290,18 +439,74 @@ export const DeskBuddyRenderer: React.FC<DeskBuddyRendererProps> = ({
           <>
           {/* 1. Gaming Chair / Desk Backdrop */}
           <g className={bodyAnimClass}>
-            {/* Racing Gaming Chair */}
-            <path
-              d="M41,70 L43,34 Q44,24 63,24 Q82,24 83,34 L85,70 Z"
-              fill="#0F172A"
-              stroke="#0284C7"
-              strokeWidth="2.4"
-              strokeLinejoin="round"
-            />
-            <path
-              d="M46,35 Q48,29 63,29 Q78,29 80,35 L79,52 L47,52 Z"
-              fill="#1E293B"
-            />
+            {wideGamer ? (
+              <g>
+                {/* Detailed Ergonomic RGB Gaming Chair */}
+                {/* Side bolsters */}
+                <path
+                  d="M36,72 L38,31 Q39,14 63,14 Q87,14 88,31 L90,72 Z"
+                  fill="#090D16"
+                  stroke={`url(#rgbKb_${kind})`}
+                  strokeWidth="2.4"
+                  strokeLinejoin="round"
+                />
+                {/* Chair Wing Accent Stripes */}
+                <path
+                  d="M42,32 Q44,20 63,20 Q82,20 84,32 L82,66 L44,66 Z"
+                  fill="#172033"
+                />
+                <path
+                  d="M45,25 L50,25 L48,54 L43,54 Z"
+                  fill={kind === 'gamer_girl_rgb' ? '#F472B6' : kind === 'gamer_cat_rgb' ? '#A855F7' : '#22D3EE'}
+                  opacity="0.88"
+                />
+                <path
+                  d="M81,25 L76,25 L78,54 L83,54 Z"
+                  fill={kind === 'gamer_girl_rgb' ? '#F472B6' : kind === 'gamer_cat_rgb' ? '#A855F7' : '#22D3EE'}
+                  opacity="0.88"
+                />
+                {/* Headrest Pillow */}
+                <rect
+                  x="50"
+                  y="19"
+                  width="26"
+                  height="8.5"
+                  rx="4"
+                  fill="#1E293B"
+                  stroke={primaryColor}
+                  strokeWidth="1.1"
+                />
+                {/* Gaming Chair Armrests */}
+                <rect x="33" y="59" width="8" height="14" rx="3" fill="#0F172A" stroke="#334155" strokeWidth="1" />
+                <rect x="85" y="59" width="8" height="14" rx="3" fill="#0F172A" stroke="#334155" strokeWidth="1" />
+                {/* Wagging Cat Tail beside Chair for gamer_cat_rgb */}
+                {kind === 'gamer_cat_rgb' && (
+                  <path
+                    d="M90,65 Q106,57 104,41 Q103,35 98,37"
+                    fill="none"
+                    stroke="#FFF8F0"
+                    strokeWidth="5.2"
+                    strokeLinecap="round"
+                    className="animate-talgol-buddy-breathe"
+                  />
+                )}
+              </g>
+            ) : (
+              <>
+                {/* Racing Gaming Chair */}
+                <path
+                  d="M41,70 L43,34 Q44,24 63,24 Q82,24 83,34 L85,70 Z"
+                  fill="#0F172A"
+                  stroke="#0284C7"
+                  strokeWidth="2.4"
+                  strokeLinejoin="round"
+                />
+                <path
+                  d="M46,35 Q48,29 63,29 Q78,29 80,35 L79,52 L47,52 Z"
+                  fill="#1E293B"
+                />
+              </>
+            )}
           </g>
 
           {/* Extra Props behind / beside desk for TalGol 3D Boy (Wider Desk) */}
@@ -365,7 +570,7 @@ export const DeskBuddyRenderer: React.FC<DeskBuddyRendererProps> = ({
                   strokeWidth="1.1"
                 />
                 {/* Outfit Details */}
-                {(outfit === 'hoodie' || (!hasCustomOutfit && kind === 'talgol_3d_boy')) && (
+                {(outfit === 'hoodie' || (!hasCustomOutfit && (kind === 'talgol_3d_boy' || wideGamer))) && (
                   <>
                     <path d="M51,48 Q63,56 75,48" fill="none" stroke="#FFFFFF" strokeWidth="1.4" opacity="0.35" />
                     <line x1="57" y1="52" x2="56.5" y2="63" stroke="#FFFFFF" strokeWidth="1.4" strokeLinecap="round" />
@@ -400,16 +605,35 @@ export const DeskBuddyRenderer: React.FC<DeskBuddyRendererProps> = ({
               </g>
             {/* 3. Head, Hair, Face & Expressions */}
             <g transform={`translate(${gazeShiftX}, 0)`}>
-              {/* Ears */}
-              <ellipse cx="47" cy="30.5" rx="2.8" ry="4" fill={skinShade} />
-              <ellipse cx="79" cy="30.5" rx="2.8" ry="4" fill={skinShade} />
+              {/* Back Hair Layer for Gamer Girl */}
+              {kind === 'gamer_girl_rgb' && (
+                <path
+                  d="M44,27 Q42,49 48,54 L78,54 Q84,49 82,27 Q81,10 63,9.5 Q45,10 44,27 Z"
+                  fill="#4C1D42"
+                />
+              )}
+
+              {/* Ears (Human vs Cat Ears) */}
+              {kind === 'gamer_cat_rgb' ? (
+                <g>
+                  <polygon points="46,24 44,7 57,16" fill="#FFF8F0" stroke="#E2C7AD" strokeWidth="1.1" strokeLinejoin="round" />
+                  <polygon points="47.5,21 46.5,11 54.5,16.5" fill="#F9A8D4" />
+                  <polygon points="80,24 82,7 69,16" fill="#FFF8F0" stroke="#E2C7AD" strokeWidth="1.1" strokeLinejoin="round" />
+                  <polygon points="78.5,21 79.5,11 71.5,16.5" fill="#F9A8D4" />
+                </g>
+              ) : (
+                <>
+                  <ellipse cx="47" cy="30.5" rx="2.8" ry="4" fill={skinShade} />
+                  <ellipse cx="79" cy="30.5" rx="2.8" ry="4" fill={skinShade} />
+                </>
+              )}
 
               {/* Head Silhouette */}
               <ellipse
                 cx="63"
                 cy="29.5"
-                rx={15.5}
-                ry={16.5}
+                rx={kind === 'gamer_cat_rgb' ? 16.5 : 15.5}
+                ry={kind === 'gamer_cat_rgb' ? 15.5 : 16.5}
                 fill={isAngry ? '#FCA5A5' : skinColor}
               />
 
@@ -419,6 +643,54 @@ export const DeskBuddyRenderer: React.FC<DeskBuddyRendererProps> = ({
                   d="M46,27 Q45,11 63,9.5 Q81,11 80,27 Q76,19 69,21 Q62,15 56,21 Q50,19 46,27 Z"
                   fill="#0F172A"
                 />
+              )}
+              {kind === 'gamer_boy_rgb' && (
+                <g>
+                  <path
+                    d="M46,26 Q45,9.5 63,8.5 Q81,9.5 80,26 Q75,16 69,20 Q63,13 56,21 Q51,16 46,26 Z"
+                    fill="#1E1B4B"
+                  />
+                  {/* Stylish hair highlight streak */}
+                  <path
+                    d="M52,14 Q61,11 71,15"
+                    fill="none"
+                    stroke="#38BDF8"
+                    strokeWidth="1.4"
+                    strokeLinecap="round"
+                    opacity="0.7"
+                  />
+                </g>
+              )}
+              {kind === 'gamer_girl_rgb' && (
+                <g>
+                  {/* Swept Bangs & Cute Hair Clips */}
+                  <path
+                    d="M46,26 Q47,10 63,9.5 Q79,10 80,26 Q73,17 64,20 Q55,17 46,26 Z"
+                    fill="#581C4C"
+                  />
+                  {/* Cute Pink Bow / Gaming Headband */}
+                  <path
+                    d="M49,16 Q63,8.5 77,16"
+                    fill="none"
+                    stroke="#F472B6"
+                    strokeWidth="2.4"
+                    strokeLinecap="round"
+                  />
+                  <circle cx="52" cy="14" r="2.2" fill="#EC4899" stroke="#FFFFFF" strokeWidth="0.7" />
+                  <circle cx="74" cy="14" r="2.2" fill="#EC4899" stroke="#FFFFFF" strokeWidth="0.7" />
+                </g>
+              )}
+              {kind === 'gamer_cat_rgb' && (
+                <g stroke="#C8A98E" strokeWidth="1.2" strokeLinecap="round">
+                  {/* Forehead Tabby Stripes & Whiskers */}
+                  <line x1="63" y1="15.5" x2="63" y2="19.5" />
+                  <line x1="59" y1="16.2" x2="59.8" y2="19.5" />
+                  <line x1="67" y1="16.2" x2="66.2" y2="19.5" />
+                  <line x1="42" y1="31" x2="49" y2="32.5" stroke="#94A3B8" strokeWidth="0.9" />
+                  <line x1="41.5" y1="35" x2="49" y2="35" stroke="#94A3B8" strokeWidth="0.9" />
+                  <line x1="84" y1="31" x2="77" y2="32.5" stroke="#94A3B8" strokeWidth="0.9" />
+                  <line x1="84.5" y1="35" x2="77" y2="35" stroke="#94A3B8" strokeWidth="0.9" />
+                </g>
               )}
 
               {/* Cheeks / Blush */}
@@ -493,9 +765,19 @@ export const DeskBuddyRenderer: React.FC<DeskBuddyRendererProps> = ({
                 </g>
               )}
 
-              {/* Mouth */}
-
-              {isSurprised ? (
+              {/* Mouth / Cat Snout */}
+              {kind === 'gamer_cat_rgb' && !isSurprised && !isLaughing && !isCrying && !isAngry ? (
+                <g>
+                  <polygon points="61,35 65,35 63,37" fill="#FB7185" />
+                  <path
+                    d="M59,38.5 Q61,40.5 63,37.8 Q65,40.5 67,38.5"
+                    fill="none"
+                    stroke="#7C2D12"
+                    strokeWidth="1.2"
+                    strokeLinecap="round"
+                  />
+                </g>
+              ) : isSurprised ? (
                 <ellipse cx="63" cy="38.5" rx="2.5" ry="3.2" fill="#991B1B" />
               ) : isLaughing || activeActivity === 'sing_mic' || activeActivity === 'sing_song' ? (
                 <path d="M58.5,37 Q63,43.5 67.5,37 Z" fill="#EF4444" stroke="#7F1D1D" strokeWidth="0.9" />
@@ -602,73 +884,195 @@ export const DeskBuddyRenderer: React.FC<DeskBuddyRendererProps> = ({
             </g>
           </g>
 
-          {/* 4. Wide Sleek Cyan TalGol Keyboard */}
-          <g transform="translate(9, 70)">
-            <g>
-              <rect x="0" y="0" width="108" height="14" rx="3.5" fill="#090D16" stroke="#22D3EE" strokeWidth="1.4" />
-              <g fill="#1E293B" stroke="#38BDF8" strokeWidth="0.45">
-                {[4, 12, 20, 28, 36, 44, 52, 60, 68, 76, 84, 92, 99].map((kx) => (
-                  <rect key={kx} x={kx} y="2.5" width="5.5" height="3.2" rx="0.8" />
-                ))}
-                {[6, 14, 22, 30, 38, 46, 54, 62, 70, 78, 86, 94].map((kx) => (
-                  <rect key={kx} x={kx} y="6.8" width="5.5" height="3" rx="0.8" />
-                ))}
-                <rect x="28" y="10.4" width="52" height="2.2" rx="1" fill="#0EA5E9" />
-              </g>
+          {/* 4. Keyboard Surface (3x-Wide RGB Mechanical Keyboard for Gamer Buddies vs Standard Wide Keyboard) */}
+          {wideGamer ? (
+            <g transform="translate(-36, 70)">
+              {/* RGB Underglow Desk Strip */}
+              <rect
+                x="-2"
+                y="13.5"
+                width="202"
+                height="4.5"
+                rx="2.2"
+                fill={`url(#rgbKb_${kind})`}
+                opacity="0.72"
+              />
+              {/* 3x-Wide Keyboard Chassis */}
+              <rect
+                x="0"
+                y="0"
+                width="198"
+                height="15.5"
+                rx="4"
+                fill="#070B14"
+                stroke={`url(#rgbKb_${kind})`}
+                strokeWidth="1.7"
+              />
+              {/* Top RGB Backlit Row */}
+              {Array.from({ length: 24 }, (_, idx) => {
+                const kx = 4 + idx * 8;
+                const colors = ['#F43F5E', '#F59E0B', '#22C55E', '#06B6D4', '#3B82F6', '#A855F7', '#EC4899'];
+                const kc = colors[idx % colors.length];
+                return (
+                  <rect
+                    key={`r1-${idx}`}
+                    x={kx}
+                    y="2.2"
+                    width="6.2"
+                    height="3.2"
+                    rx="0.9"
+                    fill="#111827"
+                    stroke={kc}
+                    strokeWidth="0.65"
+                  />
+                );
+              })}
+              {/* Middle RGB Backlit Row */}
+              {Array.from({ length: 23 }, (_, idx) => {
+                const kx = 7 + idx * 8;
+                const colors = ['#A855F7', '#EC4899', '#F43F5E', '#F59E0B', '#22C55E', '#06B6D4', '#3B82F6'];
+                const kc = colors[idx % colors.length];
+                return (
+                  <rect
+                    key={`r2-${idx}`}
+                    x={kx}
+                    y="6.4"
+                    width="6.2"
+                    height="3.1"
+                    rx="0.9"
+                    fill="#111827"
+                    stroke={kc}
+                    strokeWidth="0.65"
+                  />
+                );
+              })}
+              {/* Bottom Row & Wide RGB Spacebar */}
+              <rect x="6" y="10.6" width="38" height="2.7" rx="0.9" fill="#1E293B" stroke="#EC4899" strokeWidth="0.6" />
+              <rect x="49" y="10.4" width="100" height="3" rx="1.2" fill={`url(#rgbKb_${kind})`} opacity="0.88" />
+              <rect x="154" y="10.6" width="38" height="2.7" rx="0.9" fill="#1E293B" stroke="#22D3EE" strokeWidth="0.6" />
+              {/* Active Key Position RGB Ripple */}
               {isTyping && (
                 <circle
-                  cx={typingZone === 'left' ? 22 : typingZone === 'right' ? 86 : 54}
-                  cy="7"
-                  r="7"
-                  fill="#22D3EE"
-                  opacity="0.52"
+                  cx={Math.max(10, Math.min(188, activeKeyLocalX + 36))}
+                  cy="7.5"
+                  r="10"
+                  fill={kind === 'gamer_girl_rgb' ? '#F472B6' : '#22D3EE'}
+                  opacity="0.58"
                 />
               )}
             </g>
-          </g>
+          ) : (
+            <g transform="translate(9, 70)">
+              <g>
+                <rect x="0" y="0" width="108" height="14" rx="3.5" fill="#090D16" stroke="#22D3EE" strokeWidth="1.4" />
+                <g fill="#1E293B" stroke="#38BDF8" strokeWidth="0.45">
+                  {[4, 12, 20, 28, 36, 44, 52, 60, 68, 76, 84, 92, 99].map((kx) => (
+                    <rect key={kx} x={kx} y="2.5" width="5.5" height="3.2" rx="0.8" />
+                  ))}
+                  {[6, 14, 22, 30, 38, 46, 54, 62, 70, 78, 86, 94].map((kx) => (
+                    <rect key={kx} x={kx} y="6.8" width="5.5" height="3" rx="0.8" />
+                  ))}
+                  <rect x="28" y="10.4" width="52" height="2.2" rx="1" fill="#0EA5E9" />
+                </g>
+                {isTyping && (
+                  <circle
+                    cx={activeKeyLocalX}
+                    cy="7"
+                    r="7"
+                    fill="#22D3EE"
+                    opacity="0.52"
+                  />
+                )}
+              </g>
+            </g>
+          )}
 
-          {/* 5. Independent Left/Right Animated Typing Arms & Hands */}
+          {/* 5. Position-Reactive Left & Right Typing Arms & Hands */}
           <g>
-            {/* Left Arm + Hand: animates when LEFT key or CENTER key is pressed */}
-            <g transform={`translate(${leftHandTyping && typingZone === 'left' ? -12 : 0}, 0)`}>
+            {/* Left Arm + Hand: stretches to left key position and types when left/center key pressed */}
+            <g
+              transform={wideGamer ? undefined : `translate(${leftHandShiftX}, 0)`}
+              style={
+                wideGamer
+                  ? {
+                      transform: `translate(${leftHandShiftX}px, 0px)`,
+                      transition: 'transform 85ms ease-out',
+                    }
+                  : undefined
+              }
+            >
               <g className={leftHandTyping ? 'animate-talgol-buddy-hand-left' : ''}>
                 <path
-                  d="M42,57 Q34,68 44,74"
+                  d={wideGamer ? 'M41,57 Q24,66 28,74' : 'M42,57 Q34,68 44,74'}
                   fill="none"
                   stroke={skinColor}
                   strokeWidth="7.5"
                   strokeLinecap="round"
                 />
                 <path
-                  d="M42,53 Q39,60 40,63"
+                  d={wideGamer ? 'M41,53 Q33,60 32,64' : 'M42,53 Q39,60 40,63'}
                   fill="none"
                   stroke={shirtColor}
                   strokeWidth="9"
                   strokeLinecap="round"
                 />
-                <ellipse cx="46" cy="74" rx="5.2" ry="3.6" fill={skinColor} stroke={skinShade} strokeWidth="0.9" />
+                <ellipse
+                  cx={wideGamer ? 28 : 46}
+                  cy="74"
+                  rx="5.4"
+                  ry="3.7"
+                  fill={skinColor}
+                  stroke={skinShade}
+                  strokeWidth="0.9"
+                />
+                {kind === 'gamer_cat_rgb' && (
+                  <circle cx={wideGamer ? 28 : 46} cy="74.4" r="1.8" fill="#F9A8D4" opacity="0.85" />
+                )}
               </g>
             </g>
 
-            {/* Right Arm + Hand: animates when RIGHT key or CENTER key is pressed */}
-            <g transform={`translate(${rightHandTyping && typingZone === 'right' ? 12 : 0}, 0)`}>
+            {/* Right Arm + Hand: stretches to right key position and types when right/center key pressed */}
+            <g
+              transform={wideGamer ? undefined : `translate(${rightHandShiftX}, 0)`}
+              style={
+                wideGamer
+                  ? {
+                      transform: `translate(${rightHandShiftX}px, 0px)`,
+                      transition: 'transform 85ms ease-out',
+                    }
+                  : undefined
+              }
+            >
               <g className={rightHandTyping ? 'animate-talgol-buddy-hand-right' : ''}>
                 <path
-                  d="M84,57 Q92,68 82,74"
+                  d={wideGamer ? 'M85,57 Q102,66 98,74' : 'M84,57 Q92,68 82,74'}
                   fill="none"
                   stroke={skinColor}
                   strokeWidth="7.5"
                   strokeLinecap="round"
                 />
                 <path
-                  d="M84,53 Q87,60 86,63"
+                  d={wideGamer ? 'M85,53 Q93,60 94,64' : 'M84,53 Q87,60 86,63'}
                   fill="none"
                   stroke={shirtColor}
                   strokeWidth="9"
                   strokeLinecap="round"
                 />
-                <rect x="81" y="68" width="5.5" height="3.2" rx="1" fill="#0F172A" stroke="#38BDF8" strokeWidth="0.5" />
-                <ellipse cx="80" cy="74" rx="5.2" ry="3.6" fill={skinColor} stroke={skinShade} strokeWidth="0.9" />
+                {!wideGamer && (
+                  <rect x="81" y="68" width="5.5" height="3.2" rx="1" fill="#0F172A" stroke="#38BDF8" strokeWidth="0.5" />
+                )}
+                <ellipse
+                  cx={wideGamer ? 98 : 80}
+                  cy="74"
+                  rx="5.4"
+                  ry="3.7"
+                  fill={skinColor}
+                  stroke={skinShade}
+                  strokeWidth="0.9"
+                />
+                {kind === 'gamer_cat_rgb' && (
+                  <circle cx={wideGamer ? 98 : 80} cy="74.4" r="1.8" fill="#F9A8D4" opacity="0.85" />
+                )}
               </g>
             </g>
           </g>
@@ -968,4 +1372,4 @@ export const DeskBuddyRenderer: React.FC<DeskBuddyRendererProps> = ({
       </svg>
     </div>
   );
-};
+});

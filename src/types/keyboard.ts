@@ -510,7 +510,8 @@ export type KeyboardTopShape =
   | 'notch_capsule'
   | 'wave_crest'
   | 'double_bezel'
-  | 'dual_toolbar_bar';
+  | 'dual_toolbar_bar'
+  | 'single_dewdrop_bar';
 
 export type ToolbarOutlineStyle =
   | 'aurora_silk'
@@ -739,8 +740,11 @@ export type SuggestionTapEffect =
 export type DeskBuddyId =
   | 'none'
   | 'talgol_photo_boy'
-  | 'rgb_gamer_boy'
   | 'talgol_3d_boy'
+  | 'gamer_boy_rgb'
+  | 'gamer_girl_rgb'
+  | 'gamer_cat_rgb'
+  | 'rgb_gamer_boy'
   | 'cute_girl_typer'
   | 'cute_cat_typer'
   | 'fluffy_chick'

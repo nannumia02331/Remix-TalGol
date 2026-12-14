@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Calculator,
   Check,
@@ -106,6 +106,8 @@ import {
   BuddyFunctionalReaction,
   BuddyIdleSubState,
   DeskBuddyRenderer,
+  isWideGamerBuddy,
+  normalizeBuddyId,
 } from './DeskBuddyRenderer';
 import { KeyIconRenderer } from './KeyIconRenderer';
 import { KeyPressBurstOverlay } from './KeyPressBurstOverlay';
@@ -510,7 +512,7 @@ function getContrastTextColor(colorStr?: string): string {
   return lum > 0.62 ? '#111827' : '#FFFFFF';
 }
 
-export const LiveKeyboardEmulator: React.FC<LiveKeyboardEmulatorProps> = ({
+export const LiveKeyboardEmulator: React.FC<LiveKeyboardEmulatorProps> = memo(({
   state,
   activePreviewLayoutId,
   onChangeActivePreviewLayout,
@@ -613,6 +615,8 @@ export const LiveKeyboardEmulator: React.FC<LiveKeyboardEmulatorProps> = ({
   const textRef = useRef(text);
   const cursorRef = useRef(cursor);
   cursorRef.current = cursor;
+  const selectionAnchorRef = useRef(selectionAnchor);
+  selectionAnchorRef.current = selectionAnchor;
   const insertStringRef = useRef<(str: string, replaceBeforeCount?: number, isVoice?: boolean) => void>(() => {});
   const keyGesturePointerRef = useRef<{
     keyId: string;
@@ -807,6 +811,8 @@ export const LiveKeyboardEmulator: React.FC<LiveKeyboardEmulatorProps> = ({
   const [isBuddyTyping, setIsBuddyTyping] = useState<boolean>(false);
   const [buddyTypingSpeed, setBuddyTypingSpeed] = useState<number>(3);
   const [buddyTypingZone, setBuddyTypingZone] = useState<'left' | 'center' | 'right'>('center');
+  const [buddyTypingXPct, setBuddyTypingXPct] = useState<number>(50);
+  const buddyTypingXPctRef = useRef<number>(50);
   const [buddyIdleSubState, setBuddyIdleSubState] = useState<BuddyIdleSubState>('calm');
   const [buddyFunctionalReaction, setBuddyFunctionalReaction] = useState<BuddyFunctionalReaction>('none');
   const [buddyActiveActivity, setBuddyActiveActivity] = useState<import('../types/keyboard').DeskBuddyAction>('idle');
@@ -815,6 +821,18 @@ export const LiveKeyboardEmulator: React.FC<LiveKeyboardEmulatorProps> = ({
   const stopTypingTimeoutRef = useRef<number | null>(null);
   const reactionTimeoutRef = useRef<number | null>(null);
   const activityTimeoutRef = useRef<number | null>(null);
+  const lastTrailPtRef = useRef<{ x: number; y: number; t: number } | null>(null);
+  const pendingTrailPtRef = useRef<{ x: number; y: number; t: number } | null>(null);
+  const trailRafRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (stopTypingTimeoutRef.current) window.clearTimeout(stopTypingTimeoutRef.current);
+      if (reactionTimeoutRef.current) window.clearTimeout(reactionTimeoutRef.current);
+      if (activityTimeoutRef.current) window.clearTimeout(activityTimeoutRef.current);
+      if (trailRafRef.current) window.cancelAnimationFrame(trailRafRef.current);
+    };
+  }, []);
 
   const sugBarBuddyConfig = state.effect.suggestionBarConfig ?? DEFAULT_SUGGESTION_BAR_CONFIG;
 
@@ -1230,21 +1248,27 @@ export const LiveKeyboardEmulator: React.FC<LiveKeyboardEmulatorProps> = ({
   const commitTextChange = useCallback(
     (newText: string, newCursor: number, recordUndo = true) => {
       if (recordUndo) {
-        setUndoStack((prev) => [...prev.slice(-30), text]);
+        setUndoStack((prev) => [...prev.slice(-30), textRef.current]);
         setRedoStack([]);
       }
+      textRef.current = newText;
       setText(newText);
       const clamped = Math.max(0, Math.min(newText.length, newCursor));
       cursorRef.current = clamped;
       setCursor(clamped);
       requestAnimationFrame(() => {
-        if (textareaRef.current) {
-          textareaRef.current.focus({ preventScroll: true });
-          textareaRef.current.setSelectionRange(clamped, clamped);
+        const ta = textareaRef.current;
+        if (ta) {
+          if (!imeOnlyMode && document.activeElement !== ta) {
+            ta.focus({ preventScroll: true });
+          }
+          if (!imeOnlyMode || document.activeElement === ta) {
+            ta.setSelectionRange(clamped, clamped);
+          }
         }
       });
     },
-    [text]
+    [imeOnlyMode]
   );
 
   const moveCursorByStep = useCallback(
@@ -1323,13 +1347,16 @@ export const LiveKeyboardEmulator: React.FC<LiveKeyboardEmulatorProps> = ({
 
   const insertStringAtCursor = useCallback(
     (str: string, replaceBeforeCount = 0, isVoice = false) => {
+      const curText = textRef.current;
+      const curPos = cursorRef.current;
+      const curAnchor = selectionAnchorRef.current;
       const selStart =
-        selectionAnchor !== null ? Math.min(selectionAnchor, cursor) : Math.max(0, cursor - replaceBeforeCount);
-      const selEnd = selectionAnchor !== null ? Math.max(selectionAnchor, cursor) : cursor;
+        curAnchor !== null ? Math.min(curAnchor, curPos) : Math.max(0, curPos - replaceBeforeCount);
+      const selEnd = curAnchor !== null ? Math.max(curAnchor, curPos) : curPos;
 
-      const prevBefore = text.slice(0, cursor);
-      const rawBefore = text.slice(0, selStart);
-      const rawAfter = text.slice(selEnd);
+      const prevBefore = curText.slice(0, curPos);
+      const rawBefore = curText.slice(0, selStart);
+      const rawAfter = curText.slice(selEnd);
       const combined = rawBefore + str + rawAfter;
       let nextCursor = selStart + str.length;
       let finalText = combined;
@@ -1386,13 +1413,11 @@ export const LiveKeyboardEmulator: React.FC<LiveKeyboardEmulatorProps> = ({
         triggerReactiveTypingBoost(false);
       }
 
+      selectionAnchorRef.current = null;
       setSelectionAnchor(null);
       commitTextChange(finalText, nextCursor);
     },
     [
-      text,
-      cursor,
-      selectionAnchor,
       applyCombinationRules,
       commitTextChange,
       imeOnlyMode,
@@ -1402,44 +1427,49 @@ export const LiveKeyboardEmulator: React.FC<LiveKeyboardEmulatorProps> = ({
 
   const deleteOneChar = useCallback(
     (forward = false) => {
+      const curText = textRef.current;
+      const curPos = cursorRef.current;
+      const curAnchor = selectionAnchorRef.current;
+
       if (imeOnlyMode) {
         const conn = getNativeImeConnection();
         if (conn) {
           if (forward) {
             conn.deleteSurrounding?.(0, 1);
           } else {
-            const chars = Array.from(text.slice(0, cursor));
+            const chars = Array.from(curText.slice(0, curPos));
             const removed = chars.pop() ?? '';
             conn.deleteSurrounding?.(Math.max(1, removed.length), 0);
           }
         }
       }
-      if (selectionAnchor !== null && selectionAnchor !== cursor) {
-        const s = Math.min(selectionAnchor, cursor);
-        const e = Math.max(selectionAnchor, cursor);
-        const next = text.slice(0, s) + text.slice(e);
+      if (curAnchor !== null && curAnchor !== curPos) {
+        const s = Math.min(curAnchor, curPos);
+        const e = Math.max(curAnchor, curPos);
+        const next = curText.slice(0, s) + curText.slice(e);
         setVoiceRanges((prev) => reconcileVoiceRanges(prev, s, e, 0));
+        selectionAnchorRef.current = null;
         setSelectionAnchor(null);
         commitTextChange(next, s);
         return;
       }
       if (forward) {
-        if (cursor >= text.length) return;
-        const next = text.slice(0, cursor) + text.slice(cursor + 1);
-        setVoiceRanges((prev) => reconcileVoiceRanges(prev, cursor, cursor + 1, 0));
-        commitTextChange(next, cursor);
+        if (curPos >= curText.length) return;
+        const next = curText.slice(0, curPos) + curText.slice(curPos + 1);
+        setVoiceRanges((prev) => reconcileVoiceRanges(prev, curPos, curPos + 1, 0));
+        commitTextChange(next, curPos);
       } else {
-        if (cursor <= 0) return;
-        const chars = Array.from(text.slice(0, cursor));
+        if (curPos <= 0) return;
+        const chars = Array.from(curText.slice(0, curPos));
         const removed = chars.pop() ?? '';
         const newBefore = chars.join('');
-        const next = newBefore + text.slice(cursor);
-        const delStart = cursor - removed.length;
-        setVoiceRanges((prev) => reconcileVoiceRanges(prev, delStart, cursor, 0));
+        const next = newBefore + curText.slice(curPos);
+        const delStart = curPos - removed.length;
+        setVoiceRanges((prev) => reconcileVoiceRanges(prev, delStart, curPos, 0));
         commitTextChange(next, delStart);
       }
     },
-    [text, cursor, selectionAnchor, commitTextChange, imeOnlyMode]
+    [commitTextChange, imeOnlyMode]
   );
 
   useEffect(() => {
@@ -2522,44 +2552,69 @@ export const LiveKeyboardEmulator: React.FC<LiveKeyboardEmulatorProps> = ({
     ]
   );
 
+  const gestureIndex = useMemo(() => {
+    const exactMap = new Map<string, Partial<Record<GestureDirection, KeyGestureSlot>>>();
+    const labelMap = new Map<string, Partial<Record<GestureDirection, KeyGestureSlot>>>();
+    if (state.settings.keyboardGesturesEnabled === false) {
+      return { exactMap, labelMap };
+    }
+    const bindings = state.settings.keyboardGestures ?? DEFAULT_KEYBOARD_GESTURES;
+    const dirs: GestureDirection[] = ['up', 'down', 'left', 'right'];
+    const isSlotActive = (slot?: KeyGestureSlot): slot is KeyGestureSlot =>
+      Boolean(slot && ((slot.action && slot.action !== 'None') || (slot.customText && slot.customText.length > 0)));
+
+    for (const b of bindings) {
+      const validDirs: Partial<Record<GestureDirection, KeyGestureSlot>> = {};
+      let any = false;
+      for (const d of dirs) {
+        if (isSlotActive(b[d])) {
+          validDirs[d] = b[d];
+          any = true;
+        }
+      }
+      if (!any) continue;
+
+      if (b.layoutId === activeLayout.id) {
+        exactMap.set(b.keyId, validDirs);
+      }
+      if (b.matchByLabel !== false) {
+        const normLabel = (b.keyLabel || '').trim().toLowerCase();
+        if (normLabel) {
+          const existing = labelMap.get(normLabel) ?? {};
+          for (const d of dirs) {
+            if (validDirs[d] && !existing[d]) {
+              existing[d] = validDirs[d];
+            }
+          }
+          labelMap.set(normLabel, existing);
+        }
+      }
+    }
+    return { exactMap, labelMap };
+  }, [state.settings.keyboardGesturesEnabled, state.settings.keyboardGestures, activeLayout.id]);
+
   const resolveKeyGestureSlot = useCallback(
     (key: KeyboardKey, dir: GestureDirection): KeyGestureSlot | null => {
       if (state.settings.keyboardGesturesEnabled === false) return null;
-      const bindings = state.settings.keyboardGestures ?? DEFAULT_KEYBOARD_GESTURES;
-      const hasBindingSlot = (slot?: KeyGestureSlot): slot is KeyGestureSlot =>
-        Boolean(slot && ((slot.action && slot.action !== 'None') || (slot.customText && slot.customText.length > 0)));
-
-      // 1. Exact layout + key ID match first
-      const exact = bindings.find((b) => b.layoutId === activeLayout.id && b.keyId === key.id);
-      if (exact && hasBindingSlot(exact[dir])) {
-        return exact[dir]!;
-      }
-
-      // 2. Fallback: match across layouts by key label if enabled
+      const exactSlot = gestureIndex.exactMap.get(key.id)?.[dir];
+      if (exactSlot) return exactSlot;
       const keyLabelNorm = (key.label || '').trim().toLowerCase();
       if (keyLabelNorm) {
-        const byLabel = bindings.find(
-          (b) =>
-            b.matchByLabel !== false &&
-            (b.keyLabel || '').trim().toLowerCase() === keyLabelNorm &&
-            hasBindingSlot(b[dir])
-        );
-        if (byLabel && hasBindingSlot(byLabel[dir])) {
-          return byLabel[dir]!;
-        }
+        return gestureIndex.labelMap.get(keyLabelNorm)?.[dir] ?? null;
       }
       return null;
     },
-    [state.settings.keyboardGesturesEnabled, state.settings.keyboardGestures, activeLayout.id]
+    [state.settings.keyboardGesturesEnabled, gestureIndex]
   );
 
   const hasAnyKeyGesture = useCallback(
     (key: KeyboardKey): boolean => {
       if (state.settings.keyboardGesturesEnabled === false) return false;
-      const dirs: GestureDirection[] = ['up', 'down', 'left', 'right'];
-      return dirs.some((d) => resolveKeyGestureSlot(key, d) !== null);
+      if (gestureIndex.exactMap.has(key.id)) return true;
+      const keyLabelNorm = (key.label || '').trim().toLowerCase();
+      return keyLabelNorm ? gestureIndex.labelMap.has(keyLabelNorm) : false;
     },
-    [state.settings.keyboardGesturesEnabled, resolveKeyGestureSlot]
+    [state.settings.keyboardGesturesEnabled, gestureIndex]
   );
 
   const clearPointerTimers = () => {
@@ -2622,6 +2677,11 @@ export const LiveKeyboardEmulator: React.FC<LiveKeyboardEmulatorProps> = ({
       if (computedPos.xPct < 46) setBuddyTypingZone('left');
       else if (computedPos.xPct > 54) setBuddyTypingZone('right');
       else setBuddyTypingZone('center');
+
+      if (Math.abs(computedPos.xPct - buddyTypingXPctRef.current) >= 1.5) {
+        buddyTypingXPctRef.current = computedPos.xPct;
+        setBuddyTypingXPct(computedPos.xPct);
+      }
     }
     setIsBuddyTyping(true);
     setBuddyActiveActivity('idle');
@@ -3159,7 +3219,24 @@ export const LiveKeyboardEmulator: React.FC<LiveKeyboardEmulatorProps> = ({
     const x = e.clientX - rect.left;
     const y = e.clientY - rect.top;
     const now = Date.now();
-    setTrailPoints((prev) => [...prev.filter((p) => now - p.t < 280), { x, y, t: now }]);
+    const last = lastTrailPtRef.current;
+    if (last) {
+      const dx = x - last.x;
+      const dy = y - last.y;
+      if (dx * dx + dy * dy < 36 && now - last.t < 24) return;
+    }
+    const pt = { x, y, t: now };
+    lastTrailPtRef.current = pt;
+    pendingTrailPtRef.current = pt;
+    if (!trailRafRef.current) {
+      trailRafRef.current = requestAnimationFrame(() => {
+        trailRafRef.current = null;
+        const latest = pendingTrailPtRef.current;
+        if (!latest) return;
+        const cutoff = latest.t - 280;
+        setTrailPoints((prev) => [...prev.filter((p) => p.t > cutoff), latest]);
+      });
+    }
   };
 
   const iconStrokeClass =
@@ -3469,6 +3546,7 @@ export const LiveKeyboardEmulator: React.FC<LiveKeyboardEmulatorProps> = ({
               ...(state.effect.toolbarOutline ?? {}),
             };
             const isDualToolbarTop = topShape === 'dual_toolbar_bar';
+            const isSingleDewdropTop = topShape === 'single_dewdrop_bar';
             const isDetachedTop =
               topShape === 'pill_gap' ||
               topShape === 'twin_pods' ||
@@ -3486,7 +3564,7 @@ export const LiveKeyboardEmulator: React.FC<LiveKeyboardEmulatorProps> = ({
               ? 'rounded-2xl shadow-2xl border border-white/20'
               : isDetachedTop
               ? 'bg-transparent overflow-visible'
-              : isDualToolbarTop
+              : isDualToolbarTop || isSingleDewdropTop
               ? 'rounded-t-[20px] overflow-hidden'
               : topShape === 'crown_arch' || topShape === 'scallop_lace'
               ? 'rounded-t-[44px] overflow-hidden'
@@ -3677,11 +3755,17 @@ export const LiveKeyboardEmulator: React.FC<LiveKeyboardEmulatorProps> = ({
                 return null;
               }
 
-              const deskBarH = Math.max(28, Math.min(110, buddyConfig.buddyHeightPx ?? 48));
+              const hasWideGamer = activeSlots.some((s) =>
+                isWideGamerBuddy(normalizeBuddyId(s.id))
+              );
+              const deskBarH = Math.max(
+                hasWideGamer ? 44 : 28,
+                Math.min(110, buddyConfig.buddyHeightPx ?? 48)
+              );
               const scaleFactor = buddyConfig.buddySizeScale ?? 1;
               const renderedBuddyH = Math.max(24, Math.round(deskBarH * scaleFactor));
               const renderedBuddyW = Math.max(
-                44,
+                hasWideGamer ? 96 : 44,
                 Math.round((buddyConfig.buddyWidthPx ?? 92) * scaleFactor)
               );
               const alignmentClass =
@@ -3699,13 +3783,13 @@ export const LiveKeyboardEmulator: React.FC<LiveKeyboardEmulatorProps> = ({
 
               return (
                 <div
-                  className={`relative z-20 w-full flex items-end ${alignmentClass} transition-all duration-300 pointer-events-none select-none`}
+                  className={`relative z-20 w-full flex items-end ${alignmentClass} overflow-visible transition-all duration-300 pointer-events-none select-none`}
                   style={{
                     height: `${deskBarH}px`,
                     marginBottom: `${buddyConfig.buddyOffsetAboveOutlinePx ?? 0}px`,
                   }}
                 >
-                  <div className="flex items-end gap-2.5 px-3">
+                  <div className="flex items-end gap-2.5 px-3 overflow-visible">
                     {activeSlots.map((slot, sIdx) => (
                       <DeskBuddyRenderer
                         key={`above-slot-${sIdx}-${slot.id}`}
@@ -3724,6 +3808,7 @@ export const LiveKeyboardEmulator: React.FC<LiveKeyboardEmulatorProps> = ({
                         isTyping={isBuddyTyping}
                         typingSpeedCps={buddyTypingSpeed}
                         typingZone={buddyTypingZone}
+                        typingXPct={buddyTypingXPct}
                         idleSubState={buddyIdleSubState}
                         functionalReaction={buddyFunctionalReaction}
                         activeActivity={buddyActiveActivity}
@@ -3735,10 +3820,20 @@ export const LiveKeyboardEmulator: React.FC<LiveKeyboardEmulatorProps> = ({
               );
             })()}
 
-            {/* Dual Top Toolbar Capsule (Rendered above Suggestion Bar when keyboardTopShape === 'dual_toolbar_bar') */}
-            {isDualToolbarTop && (
+            {/* Dual Top Toolbar Capsule (Upper bar shows TalGol emblem + ALL keyboard tools; lower bar shows suggestions) */}
+            {isDualToolbarTop && (() => {
+              const orderedTools = state.settings.suggestionToolOrder?.length
+                ? state.settings.suggestionToolOrder
+                : DEFAULT_SUGGESTION_TOOL_ORDER;
+              const dewBubbleClass =
+                'group w-7 h-7 sm:w-8 sm:h-8 rounded-full flex items-center justify-center shrink-0 transition-transform active:scale-90 border border-white/90 shadow-[inset_0_1px_0_rgba(255,255,255,0.9),0_2px_6px_rgba(14,165,233,0.22)]';
+              const dewBubbleBg: React.CSSProperties = {
+                background:
+                  'radial-gradient(circle at 35% 30%, rgba(255,255,255,0.92) 0%, rgba(186,230,253,0.68) 60%, rgba(56,189,248,0.42) 100%)',
+              };
+              return (
               <div
-                className="relative z-10 mx-1.5 mt-1.5 mb-1.5 px-2 sm:px-2.5 py-1 rounded-full flex items-center justify-between gap-1 sm:gap-2"
+                className="relative z-10 mx-1.5 mt-1.5 mb-1.5 px-2 sm:px-2.5 py-1 rounded-full flex items-center gap-1.5"
                 style={{
                   background:
                     'linear-gradient(180deg, rgba(228, 247, 255, 0.90) 0%, rgba(160, 222, 255, 0.80) 52%, rgba(212, 243, 255, 0.88) 100%)',
@@ -3764,105 +3859,360 @@ export const LiveKeyboardEmulator: React.FC<LiveKeyboardEmulatorProps> = ({
                         onNavigateTab('home');
                       }
                     }}
-                    className="group flex items-center gap-1 sm:gap-1.5 text-left rounded-full pr-1 transition-transform active:scale-95"
+                    className="group flex items-center gap-1 sm:gap-1.5 text-left rounded-full pr-0.5 transition-transform active:scale-95"
                     title="TalGol Keyboard"
                   >
                     <DewdropTalGolEmblemSvg className="w-7 h-7 sm:w-8 sm:h-8" />
-                    <div className="flex flex-col leading-none">
-                      <span className="text-[13px] sm:text-[14px] font-extrabold italic tracking-tight bg-gradient-to-r from-blue-700 via-indigo-600 to-orange-500 bg-clip-text text-transparent drop-shadow-[0_1px_0_rgba(255,255,255,0.8)]">
+                    <div className="hidden sm:flex flex-col leading-none">
+                      <span className="text-[13px] font-extrabold italic tracking-tight bg-gradient-to-r from-blue-700 via-indigo-600 to-orange-500 bg-clip-text text-transparent drop-shadow-[0_1px_0_rgba(255,255,255,0.8)]">
                         TalGol
                       </span>
-                      <span className="text-[8.5px] sm:text-[9.5px] font-bold text-slate-900 tracking-tight -mt-0.5">
+                      <span className="text-[9px] font-bold text-slate-900 tracking-tight -mt-0.5">
                         Keyboard
                       </span>
                     </div>
                   </button>
                   <span
-                    className="w-[1.5px] h-5 sm:h-6 bg-blue-950/40 rounded-full mx-0.5 sm:mx-1 shrink-0"
+                    className="w-[1.5px] h-5 sm:h-6 bg-blue-950/35 rounded-full mx-0.5 shrink-0"
                     aria-hidden="true"
                   />
                 </div>
 
-                <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
-                  <button
-                    type="button"
-                    aria-label="Dewdrop Emoji Panel"
-                    onClick={() => {
-                      setToolsVisible(false);
-                      setActiveSubPanel((p) => (p === 'emoji' ? 'none' : 'emoji'));
-                    }}
-                    className={`group w-7 h-7 sm:w-8 sm:h-8 rounded-full flex items-center justify-center transition-transform active:scale-90 ${
-                      activeSubPanel === 'emoji' ? 'ring-2 ring-white shadow-sm scale-105' : ''
-                    }`}
-                    title="Emoji & Stickers"
-                  >
-                    <DewdropEmojiBubbleSvg className="w-6 h-6 sm:w-7 sm:h-7" />
-                  </button>
-
-                  <button
-                    type="button"
-                    aria-label="Dewdrop GIF & Text Stickers"
-                    onClick={() => {
-                      setToolsVisible(false);
-                      setEmojiCategory('smileys');
-                      setActiveSubPanel((p) => (p === 'shortcuts' ? 'none' : 'shortcuts'));
-                    }}
-                    className={`group w-7 h-7 sm:w-8 sm:h-8 rounded-full flex items-center justify-center transition-transform active:scale-90 ${
-                      activeSubPanel === 'shortcuts' ? 'ring-2 ring-white shadow-sm scale-105' : ''
-                    }`}
-                    title="GIF & Text Stickers"
-                  >
-                    <DewdropGifBubbleSvg className="w-6 h-6 sm:w-7 sm:h-7" />
-                  </button>
-
-                  <button
-                    type="button"
-                    aria-label="Dewdrop Clipboard"
-                    onClick={() => {
-                      setToolsVisible(false);
-                      setActiveSubPanel((p) => (p === 'clipboard' ? 'none' : 'clipboard'));
-                    }}
-                    className={`group w-7 h-7 sm:w-8 sm:h-8 rounded-full flex items-center justify-center transition-transform active:scale-90 ${
-                      activeSubPanel === 'clipboard' ? 'ring-2 ring-white shadow-sm scale-105' : ''
-                    }`}
-                    title="Clipboard"
-                  >
-                    <DewdropClipboardBubbleSvg className="w-6 h-6 sm:w-7 sm:h-7" />
-                  </button>
-
-                  <button
-                    type="button"
-                    aria-label="Dewdrop Switch Layout"
-                    onClick={() => {
-                      setToolsVisible(false);
-                      switchLayoutByCategory(activeLayout.category === 'phone' ? 'main' : 'phone');
-                    }}
-                    className={`group w-7 h-7 sm:w-8 sm:h-8 rounded-full flex items-center justify-center transition-transform active:scale-90 ${
-                      activeLayout.category === 'phone' ? 'ring-2 ring-white shadow-sm scale-105' : ''
-                    }`}
-                    title="Switch Theme"
-                  >
-                    <DewdropPaletteBubbleSvg className="w-6 h-6 sm:w-7 sm:h-7" />
-                  </button>
-
-                  <button
-                    type="button"
-                    aria-label="Dewdrop Keyboard Settings"
-                    onClick={() => {
-                      if (!imeOnlyMode) {
-                        onNavigateTab('settings');
-                      } else {
-                        setToolsVisible((v) => !v);
-                      }
-                    }}
-                    className="group w-7 h-7 sm:w-8 sm:h-8 rounded-full flex items-center justify-center transition-transform active:scale-90"
-                    title="Keyboard Settings"
-                  >
-                    <DewdropSettingsBubbleSvg className="w-6 h-6 sm:w-7 sm:h-7" />
-                  </button>
+                {/* All Keyboard Tools in Horizontally Scrollable Dewdrop Bubbles */}
+                <div
+                  className="flex-1 min-w-0 flex items-center gap-1 sm:gap-1.5 overflow-x-auto no-scrollbar py-0.5"
+                  data-testid="dual-top-tools-strip"
+                >
+                  {orderedTools.map((toolId: SuggestionToolId) => {
+                    switch (toolId) {
+                      case 'voice_lang':
+                        return (
+                          <button
+                            key={toolId}
+                            type="button"
+                            onClick={() =>
+                              onUpdateState((prev) => ({
+                                ...prev,
+                                settings: {
+                                  ...prev.settings,
+                                  voiceLang:
+                                    prev.settings.voiceLang === 'bn-BD' ? 'en-US' : 'bn-BD',
+                                },
+                              }))
+                            }
+                            style={dewBubbleBg}
+                            className={`${dewBubbleClass} text-[9px] font-extrabold text-sky-950`}
+                            title="Switch Voice Language (Bangla / English)"
+                          >
+                            {state.settings.voiceLang === 'bn-BD' ? 'বাংলা' : 'EN'}
+                          </button>
+                        );
+                      case 'voice_mic':
+                        return (
+                          <button
+                            key={toolId}
+                            type="button"
+                            onClick={isListening ? stopVoiceInput : startVoiceInput}
+                            style={dewBubbleBg}
+                            className={`${dewBubbleClass} ${
+                              isListening ? 'ring-2 ring-rose-400 scale-105' : ''
+                            }`}
+                            title="Voice Input"
+                          >
+                            <VoiceWaveSvg className="w-4 h-4" active={isListening} />
+                          </button>
+                        );
+                      case 'voice_eraser':
+                        return (
+                          <button
+                            key={toolId}
+                            type="button"
+                            onClick={eraseVoiceTypedText}
+                            style={dewBubbleBg}
+                            className={dewBubbleClass}
+                            title="Voice Text Eraser"
+                          >
+                            <EraserSparkSvg className="w-4 h-4" />
+                          </button>
+                        );
+                      case 'emoji':
+                        return (
+                          <button
+                            key={toolId}
+                            type="button"
+                            aria-label="Dewdrop Emoji Panel"
+                            onClick={() => {
+                              setToolsVisible(false);
+                              setActiveSubPanel((p) => (p === 'emoji' ? 'none' : 'emoji'));
+                            }}
+                            className={`group w-7 h-7 sm:w-8 sm:h-8 rounded-full flex items-center justify-center shrink-0 transition-transform active:scale-90 ${
+                              activeSubPanel === 'emoji' ? 'ring-2 ring-white shadow-sm scale-105' : ''
+                            }`}
+                            title="Emoji & Stickers"
+                          >
+                            <DewdropEmojiBubbleSvg className="w-6 h-6 sm:w-7 sm:h-7" />
+                          </button>
+                        );
+                      case 'clipboard':
+                        return (
+                          <button
+                            key={toolId}
+                            type="button"
+                            aria-label="Dewdrop Clipboard"
+                            onClick={() => {
+                              setToolsVisible(false);
+                              setActiveSubPanel((p) => (p === 'clipboard' ? 'none' : 'clipboard'));
+                            }}
+                            className={`group w-7 h-7 sm:w-8 sm:h-8 rounded-full flex items-center justify-center shrink-0 transition-transform active:scale-90 ${
+                              activeSubPanel === 'clipboard' ? 'ring-2 ring-white shadow-sm scale-105' : ''
+                            }`}
+                            title="Clipboard"
+                          >
+                            <DewdropClipboardBubbleSvg className="w-6 h-6 sm:w-7 sm:h-7" />
+                          </button>
+                        );
+                      case 'numpad':
+                        return (
+                          <button
+                            key={toolId}
+                            type="button"
+                            onClick={() =>
+                              switchLayoutByCategory(
+                                activeLayout.category === 'numpad' && activeLayout.subCategory !== 'numpad_bengali'
+                                  ? 'main'
+                                  : 'numpad'
+                              )
+                            }
+                            style={dewBubbleBg}
+                            className={`${dewBubbleClass} ${
+                              activeLayout.category === 'numpad' && activeLayout.subCategory !== 'numpad_bengali'
+                                ? 'ring-2 ring-white scale-105'
+                                : ''
+                            }`}
+                            title="Numpad"
+                          >
+                            <NumpadGridSvg className="w-4 h-4" />
+                          </button>
+                        );
+                      case 'numpad2':
+                        return (
+                          <button
+                            key={toolId}
+                            type="button"
+                            onClick={() =>
+                              switchLayoutByCategory(
+                                activeLayout.subCategory === 'numpad_bengali' ? 'main' : 'numpadBengali'
+                              )
+                            }
+                            style={dewBubbleBg}
+                            className={`${dewBubbleClass} ${
+                              activeLayout.subCategory === 'numpad_bengali'
+                                ? 'ring-2 ring-white scale-105'
+                                : ''
+                            }`}
+                            title="Numpad 2 (Bangla)"
+                          >
+                            <Numpad2BanglaSvg className="w-4 h-4" />
+                          </button>
+                        );
+                      case 'symbol':
+                        return (
+                          <button
+                            key={toolId}
+                            type="button"
+                            onClick={() =>
+                              switchLayoutByCategory(
+                                activeLayout.category === 'symbol' && activeLayout.subCategory !== 'symbol_2'
+                                  ? 'main'
+                                  : 'symbol'
+                              )
+                            }
+                            style={dewBubbleBg}
+                            className={`${dewBubbleClass} ${
+                              activeLayout.category === 'symbol' && activeLayout.subCategory !== 'symbol_2'
+                                ? 'ring-2 ring-white scale-105'
+                                : ''
+                            }`}
+                            title="Symbol 1"
+                          >
+                            <SymbolPrimarySvg className="w-4 h-4" />
+                          </button>
+                        );
+                      case 'symbol2':
+                        return (
+                          <button
+                            key={toolId}
+                            type="button"
+                            onClick={() =>
+                              switchLayoutByCategory(
+                                activeLayout.subCategory === 'symbol_2' ? 'main' : 'symbol2'
+                              )
+                            }
+                            style={dewBubbleBg}
+                            className={`${dewBubbleClass} ${
+                              activeLayout.subCategory === 'symbol_2'
+                                ? 'ring-2 ring-white scale-105'
+                                : ''
+                            }`}
+                            title="Symbol 2"
+                          >
+                            <SymbolExtendedSvg className="w-4 h-4" />
+                          </button>
+                        );
+                      case 'phone':
+                        return (
+                          <button
+                            key={toolId}
+                            type="button"
+                            onClick={() =>
+                              switchLayoutByCategory(
+                                activeLayout.category === 'phone' ? 'main' : 'phone'
+                              )
+                            }
+                            style={dewBubbleBg}
+                            className={`${dewBubbleClass} text-sky-950 ${
+                              activeLayout.category === 'phone' ? 'ring-2 ring-white scale-105' : ''
+                            }`}
+                            title="Phone / Quick Panel"
+                          >
+                            <Phone className="w-3.5 h-3.5" />
+                          </button>
+                        );
+                      case 'themes':
+                        return (
+                          <button
+                            key={toolId}
+                            type="button"
+                            aria-label="Dewdrop Switch Theme"
+                            onClick={() => {
+                              setToolsVisible(false);
+                              if (!imeOnlyMode) {
+                                onNavigateTab('talgol_themes');
+                              } else {
+                                switchLayoutByCategory(activeLayout.category === 'phone' ? 'main' : 'phone');
+                              }
+                            }}
+                            className="group w-7 h-7 sm:w-8 sm:h-8 rounded-full flex items-center justify-center shrink-0 transition-transform active:scale-90"
+                            title="TalGol Themes"
+                          >
+                            <DewdropPaletteBubbleSvg className="w-6 h-6 sm:w-7 sm:h-7" />
+                          </button>
+                        );
+                      case 'calculator':
+                        return (
+                          <button
+                            key={toolId}
+                            type="button"
+                            onClick={() =>
+                              switchLayoutByCategory(
+                                activeLayout.category === 'calculator' ? 'main' : 'calculator'
+                              )
+                            }
+                            style={dewBubbleBg}
+                            className={`${dewBubbleClass} ${
+                              activeLayout.category === 'calculator' ? 'ring-2 ring-white scale-105' : ''
+                            }`}
+                            title="Calculator"
+                          >
+                            <CalcGemSvg className="w-4 h-4" />
+                          </button>
+                        );
+                      case 'edit':
+                        return (
+                          <button
+                            key={toolId}
+                            type="button"
+                            onClick={() =>
+                              switchLayoutByCategory(
+                                activeLayout.category === 'edit' ? 'main' : 'edit'
+                              )
+                            }
+                            style={dewBubbleBg}
+                            className={`${dewBubbleClass} ${
+                              activeLayout.category === 'edit' ? 'ring-2 ring-white scale-105' : ''
+                            }`}
+                            title="Text Edit Pad"
+                          >
+                            <EditNibSvg className="w-4 h-4" />
+                          </button>
+                        );
+                      case 'layout_picker':
+                        return (
+                          <button
+                            key={toolId}
+                            type="button"
+                            onClick={() => {
+                              setToolsVisible(false);
+                              executeAction('Open layout picker');
+                            }}
+                            style={dewBubbleBg}
+                            className={`${dewBubbleClass} ${
+                              activeSubPanel === 'layout_picker' ? 'ring-2 ring-white scale-105' : ''
+                            }`}
+                            title="Layout Picker"
+                          >
+                            <LayoutBlocksSvg className="w-4 h-4" />
+                          </button>
+                        );
+                      case 'shortcuts':
+                        return (
+                          <button
+                            key={toolId}
+                            type="button"
+                            aria-label="Dewdrop Text Stickers & Shortcuts"
+                            onClick={() => {
+                              setToolsVisible(false);
+                              setEmojiCategory('smileys');
+                              setActiveSubPanel((p) => (p === 'shortcuts' ? 'none' : 'shortcuts'));
+                            }}
+                            className={`group w-7 h-7 sm:w-8 sm:h-8 rounded-full flex items-center justify-center shrink-0 transition-transform active:scale-90 ${
+                              activeSubPanel === 'shortcuts' ? 'ring-2 ring-white shadow-sm scale-105' : ''
+                            }`}
+                            title="Text Shortcuts & GIF Stickers"
+                          >
+                            <DewdropGifBubbleSvg className="w-6 h-6 sm:w-7 sm:h-7" />
+                          </button>
+                        );
+                      case 'resize':
+                        return (
+                          <button
+                            key={toolId}
+                            type="button"
+                            onClick={() => executeAction('TOGGLE_RESIZE')}
+                            style={dewBubbleBg}
+                            className={`${dewBubbleClass} ${
+                              resizeInlineOpen ? 'ring-2 ring-white scale-105' : ''
+                            }`}
+                            title="Resize Keyboard"
+                          >
+                            <ResizeKeyboardSvg className="w-4 h-4" />
+                          </button>
+                        );
+                      case 'home':
+                        return (
+                          <button
+                            key={toolId}
+                            type="button"
+                            aria-label="Dewdrop Keyboard Settings"
+                            onClick={() => {
+                              if (!imeOnlyMode) {
+                                onNavigateTab('settings');
+                              } else {
+                                onNavigateTab('home');
+                              }
+                            }}
+                            className="group w-7 h-7 sm:w-8 sm:h-8 rounded-full flex items-center justify-center shrink-0 transition-transform active:scale-90"
+                            title="Keyboard Settings & Home"
+                          >
+                            <DewdropSettingsBubbleSvg className="w-6 h-6 sm:w-7 sm:h-7" />
+                          </button>
+                        );
+                    }
+                  })}
                 </div>
               </div>
-            )}
+              );
+            })()}
 
             {/* Suggestion Bar */}
             {state.settings.showSuggestionBar && (() => {
@@ -3924,7 +4274,7 @@ export const LiveKeyboardEmulator: React.FC<LiveKeyboardEmulatorProps> = ({
                   : Math.min(20, topRadiusPx);
 
               const isDewdropDividerBar =
-                isDualToolbarTop || sugVisuals.themeDef?.id === 'dewdrop_nature_glass';
+                isDualToolbarTop || isSingleDewdropTop || sugVisuals.themeDef?.id === 'dewdrop_nature_glass';
 
               const detachedBarEnhancement: React.CSSProperties = isDetachedTop
                 ? {
@@ -3953,14 +4303,19 @@ export const LiveKeyboardEmulator: React.FC<LiveKeyboardEmulatorProps> = ({
                         }
                       : {}),
                   }
-                : isDualToolbarTop
+                : isDualToolbarTop || isSingleDewdropTop
                 ? {
                     marginLeft: '6px',
                     marginRight: '6px',
+                    marginTop: isSingleDewdropTop ? '6px' : undefined,
                     marginBottom: '6px',
-                    height: `${Math.max(34, suggestionBarH)}px`,
-                    minHeight: `${Math.max(34, suggestionBarH)}px`,
+                    height: `${Math.max(isSingleDewdropTop ? 38 : 34, suggestionBarH)}px`,
+                    minHeight: `${Math.max(isSingleDewdropTop ? 38 : 34, suggestionBarH)}px`,
                     borderRadius: '999px',
+                    background:
+                      isSingleDewdropTop || isDualToolbarTop
+                        ? 'linear-gradient(180deg, rgba(228, 247, 255, 0.92) 0%, rgba(160, 222, 255, 0.84) 52%, rgba(212, 243, 255, 0.90) 100%)'
+                        : barContainerStyle.background,
                     border: '1.6px solid rgba(255, 255, 255, 0.94)',
                     boxShadow:
                       'inset 0 1.5px 0 rgba(255,255,255,0.96), inset 0 -1.5px 0 rgba(56,189,248,0.62), 0 4px 12px rgba(14,165,233,0.22)',
@@ -4092,7 +4447,7 @@ export const LiveKeyboardEmulator: React.FC<LiveKeyboardEmulatorProps> = ({
                 className={`relative z-10 flex items-center gap-1.5 px-2 ${
                   isDetachedTop
                     ? 'overflow-visible'
-                    : isDualToolbarTop
+                    : isDualToolbarTop || isSingleDewdropTop
                     ? 'rounded-full overflow-hidden'
                     : topShape === 'crown_arch' || topShape === 'scallop_lace'
                     ? 'rounded-t-[44px] overflow-hidden'
@@ -4117,7 +4472,7 @@ export const LiveKeyboardEmulator: React.FC<LiveKeyboardEmulatorProps> = ({
               >
               {renderSugParticles()}
               {/* Animated Top Border / Outline Connector */}
-              {outlineCfg.enabled && !isDualToolbarTop && (
+              {outlineCfg.enabled && !isDualToolbarTop && !isSingleDewdropTop && (
                 <KeyboardTopOutlineEffect config={outlineCfg} topShape={topShape} />
               )}
 
@@ -4145,64 +4500,87 @@ export const LiveKeyboardEmulator: React.FC<LiveKeyboardEmulatorProps> = ({
                 const canReturnToMain =
                   activeSubPanel !== 'none' || activeLayout.category !== 'custom';
                 return (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (canReturnToMain) {
-                        setActiveSubPanel('none');
-                        setToolsVisible(false);
-                        if (activeLayout.category !== 'custom') {
-                          switchLayoutByCategory('main');
-                        }
-                        return;
-                      }
-                      setToolsVisible((v) => !v);
-                    }}
-                    title={
-                      canReturnToMain
-                        ? 'Back to Main Keyboard'
-                        : 'Toggle Suggestion Bar Tools & Voice Input'
-                    }
-                    style={
-                      isDualToolbarTop
-                        ? {
-                            width: `${Math.max(24, barBtnSize)}px`,
-                            height: `${Math.max(24, barBtnSize)}px`,
-                            background:
-                              'linear-gradient(180deg, rgba(196, 181, 253, 0.94) 0%, rgba(139, 92, 246, 0.88) 100%)',
-                            border: '1.2px solid rgba(255, 255, 255, 0.85)',
-                            boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.75), 0 2px 6px rgba(109,40,217,0.32)',
+                  <div className="relative z-10 flex items-center gap-1 shrink-0">
+                    {isSingleDewdropTop && (
+                      <button
+                        type="button"
+                        aria-label="TalGol Keyboard Home"
+                        onClick={() => {
+                          if (canReturnToMain) {
+                            setActiveSubPanel('none');
+                            setToolsVisible(false);
+                            if (activeLayout.category !== 'custom') {
+                              switchLayoutByCategory('main');
+                            }
+                          } else if (!imeOnlyMode) {
+                            onNavigateTab('home');
                           }
-                        : { width: `${barBtnSize}px`, height: `${barBtnSize}px` }
-                    }
-                    className={`group relative z-10 flex items-center justify-center shrink-0 transition-all ${
-                      isDualToolbarTop
-                        ? 'rounded-full text-white hover:brightness-110'
-                        : topShape === 'twin_pods'
-                        ? 'rounded-full bg-white/20 border border-white/30 shadow-sm px-2'
-                        : 'rounded-lg'
-                    } ${
-                      isDualToolbarTop
-                        ? ''
-                        : isLightBar
-                        ? 'hover:bg-black/10'
-                        : 'hover:bg-white/15'
-                    }`}
-                  >
-                    {isDualToolbarTop ? (
-                      canReturnToMain || toolsVisible ? (
-                        <ChevronLeft className="w-4 h-4 text-white drop-shadow-sm" />
-                      ) : (
-                        <ChevronRight className="w-4 h-4 text-white drop-shadow-sm" />
-                      )
-                    ) : canReturnToMain || toolsVisible ? (
-                      <ChevronLeft className={`w-4 h-4 ${iconStrokeClass}`} />
-                    ) : sugCfg.colorfulIcons ? (
-                      <MagicWandSvg className="w-4 h-4" />
-                    ) : (
-                      <ChevronRight className={`w-4 h-4 ${iconStrokeClass}`} />
+                        }}
+                        className="group flex items-center justify-center rounded-full transition-transform active:scale-95"
+                        title="TalGol Keyboard"
+                      >
+                        <DewdropTalGolEmblemSvg className="w-6 h-6 sm:w-7 sm:h-7" />
+                      </button>
                     )}
-                  </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (canReturnToMain) {
+                          setActiveSubPanel('none');
+                          setToolsVisible(false);
+                          if (activeLayout.category !== 'custom') {
+                            switchLayoutByCategory('main');
+                          }
+                          return;
+                        }
+                        setToolsVisible((v) => !v);
+                      }}
+                      title={
+                        canReturnToMain
+                          ? 'Back to Main Keyboard'
+                          : 'Toggle Suggestion Bar Tools & Voice Input'
+                      }
+                      style={
+                        isDualToolbarTop || isSingleDewdropTop
+                          ? {
+                              width: `${Math.max(24, barBtnSize)}px`,
+                              height: `${Math.max(24, barBtnSize)}px`,
+                              background:
+                                'linear-gradient(180deg, rgba(196, 181, 253, 0.94) 0%, rgba(139, 92, 246, 0.88) 100%)',
+                              border: '1.2px solid rgba(255, 255, 255, 0.85)',
+                              boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.75), 0 2px 6px rgba(109,40,217,0.32)',
+                            }
+                          : { width: `${barBtnSize}px`, height: `${barBtnSize}px` }
+                      }
+                      className={`group relative z-10 flex items-center justify-center shrink-0 transition-all ${
+                        isDualToolbarTop || isSingleDewdropTop
+                          ? 'rounded-full text-white hover:brightness-110'
+                          : topShape === 'twin_pods'
+                          ? 'rounded-full bg-white/20 border border-white/30 shadow-sm px-2'
+                          : 'rounded-lg'
+                      } ${
+                        isDualToolbarTop || isSingleDewdropTop
+                          ? ''
+                          : isLightBar
+                          ? 'hover:bg-black/10'
+                          : 'hover:bg-white/15'
+                      }`}
+                    >
+                      {isDualToolbarTop || isSingleDewdropTop ? (
+                        canReturnToMain || toolsVisible ? (
+                          <ChevronLeft className="w-4 h-4 text-white drop-shadow-sm" />
+                        ) : (
+                          <ChevronRight className="w-4 h-4 text-white drop-shadow-sm" />
+                        )
+                      ) : canReturnToMain || toolsVisible ? (
+                        <ChevronLeft className={`w-4 h-4 ${iconStrokeClass}`} />
+                      ) : sugCfg.colorfulIcons ? (
+                        <MagicWandSvg className="w-4 h-4" />
+                      ) : (
+                        <ChevronRight className={`w-4 h-4 ${iconStrokeClass}`} />
+                      )}
+                    </button>
+                  </div>
                 );
               })()}
 
@@ -4783,6 +5161,7 @@ export const LiveKeyboardEmulator: React.FC<LiveKeyboardEmulatorProps> = ({
                               isTyping={isBuddyTyping}
                               typingSpeedCps={buddyTypingSpeed}
                               typingZone={buddyTypingZone}
+                              typingXPct={buddyTypingXPct}
                               idleSubState={buddyIdleSubState}
                               functionalReaction={buddyFunctionalReaction}
                               activeActivity={buddyActiveActivity}
@@ -4911,28 +5290,47 @@ export const LiveKeyboardEmulator: React.FC<LiveKeyboardEmulatorProps> = ({
                 )}
               </div>
 
-              {/* Right Quick Icons: Dual Toolbar shows sky-blue chevron expand circle; otherwise Voice & Eraser */}
-              {isDualToolbarTop ? (
-                <button
-                  type="button"
-                  onClick={() => setToolsVisible((v) => !v)}
-                  style={{
-                    width: `${Math.max(24, barBtnSize)}px`,
-                    height: `${Math.max(24, barBtnSize)}px`,
-                    background:
-                      'linear-gradient(180deg, rgba(125, 211, 252, 0.96) 0%, rgba(37, 99, 235, 0.9) 100%)',
-                    border: '1.2px solid rgba(255, 255, 255, 0.88)',
-                    boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.75), 0 2px 6px rgba(37,99,235,0.3)',
-                  }}
-                  className="relative z-10 rounded-full flex items-center justify-center shrink-0 text-white hover:brightness-110 transition-transform active:scale-90"
-                  title={toolsVisible ? 'Hide Tools Strip' : 'Expand All Keyboard Tools'}
-                >
-                  <ChevronDown
-                    className={`w-4 h-4 text-white drop-shadow-sm transition-transform duration-200 ${
-                      toolsVisible ? 'rotate-180' : ''
-                    }`}
-                  />
-                </button>
+              {/* Right Quick Icons: Dual Toolbar & Single Dewdrop Bar show sky-blue chevron expand/collapse circle + mic on single bar */}
+              {isDualToolbarTop || isSingleDewdropTop ? (
+                <div className="relative z-10 flex items-center gap-1 shrink-0">
+                  {isSingleDewdropTop && !isListening && !toolsVisible && (
+                    <button
+                      type="button"
+                      onClick={startVoiceInput}
+                      style={{
+                        width: `${Math.max(24, barBtnSize)}px`,
+                        height: `${Math.max(24, barBtnSize)}px`,
+                        background:
+                          'radial-gradient(circle at 35% 30%, rgba(255,255,255,0.94) 0%, rgba(186,230,253,0.7) 65%, rgba(56,189,248,0.45) 100%)',
+                        border: '1.2px solid rgba(255,255,255,0.92)',
+                      }}
+                      className="rounded-full flex items-center justify-center shrink-0 hover:brightness-105 active:scale-90"
+                      title="Voice Input"
+                    >
+                      <VoiceWaveSvg className="w-4 h-4" />
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setToolsVisible((v) => !v)}
+                    style={{
+                      width: `${Math.max(24, barBtnSize)}px`,
+                      height: `${Math.max(24, barBtnSize)}px`,
+                      background:
+                        'linear-gradient(180deg, rgba(125, 211, 252, 0.96) 0%, rgba(37, 99, 235, 0.9) 100%)',
+                      border: '1.2px solid rgba(255, 255, 255, 0.88)',
+                      boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.75), 0 2px 6px rgba(37,99,235,0.3)',
+                    }}
+                    className="rounded-full flex items-center justify-center shrink-0 text-white hover:brightness-110 transition-transform active:scale-90"
+                    title={toolsVisible ? 'Show Suggestion Words' : 'Show All Tools'}
+                  >
+                    <ChevronDown
+                      className={`w-4 h-4 text-white drop-shadow-sm transition-transform duration-200 ${
+                        toolsVisible ? 'rotate-180' : ''
+                      }`}
+                    />
+                  </button>
+                </div>
               ) : (
                 !isListening &&
                 !voiceError &&
@@ -6727,4 +7125,4 @@ export const LiveKeyboardEmulator: React.FC<LiveKeyboardEmulatorProps> = ({
       )}
     </div>
   );
-};
+});
