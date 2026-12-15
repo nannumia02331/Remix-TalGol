@@ -189,7 +189,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
   const { settings, ruleSettings } = state;
 
   const [openSections, setOpenSections] = useState<Record<SettingsSectionId, boolean>>({
-    ime: true,
+    ime: false,
     default_layouts: false,
     icon_style_default_layout: false,
     typing_mode: false,

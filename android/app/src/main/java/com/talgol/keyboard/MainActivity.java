@@ -7,7 +7,11 @@ import android.content.ContentResolver;
 import android.content.ContentValues;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.pm.ApplicationInfo;
+import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
+import android.content.pm.ResolveInfo;
+import android.content.res.Resources;
 import android.database.Cursor;
 import android.media.MediaScannerConnection;
 import android.net.Uri;
@@ -34,7 +38,10 @@ import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
+import java.util.Set;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -344,7 +351,8 @@ public class MainActivity extends Activity {
                     "backup/theme",
                     "backup/layout",
                     "backup/settings",
-                    "backup/full"
+                    "backup/full",
+                    "backup/package"
             };
             for (String sub : subs) {
                 File dir = new File(base, sub);
@@ -352,7 +360,81 @@ public class MainActivity extends Activity {
                     dir.mkdirs();
                 }
             }
+            seedSampleThemePackages(new File(base, "backup/package"));
         } catch (Exception ignored) {
+        }
+    }
+
+    private void seedSampleThemePackages(File packageDir) {
+        if (packageDir == null || !packageDir.exists()) return;
+        String[][] samples = new String[][]{
+                {
+                        "aurora_neon_theme_pack.json",
+                        "{\n"
+                                + "  \"name\": \"Aurora Neon Pack\",\n"
+                                + "  \"packageName\": \"com.talgol.sample.aurora.neon\",\n"
+                                + "  \"keyboardBackground\": \"#0B1120\",\n"
+                                + "  \"keyBackground\": \"#1E293B\",\n"
+                                + "  \"keyTextColor\": \"#38BDF8\",\n"
+                                + "  \"accentColor\": \"#6366F1\",\n"
+                                + "  \"cornerRadius\": 11,\n"
+                                + "  \"glossy\": true\n"
+                                + "}\n"
+                },
+                {
+                        "material_ocean_colors.xml",
+                        "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n"
+                                + "<resources>\n"
+                                + "    <color name=\"keyboard_bg\">#082F49</color>\n"
+                                + "    <color name=\"key_bg\">#0E7490</color>\n"
+                                + "    <color name=\"key_text\">#F0F9FF</color>\n"
+                                + "    <color name=\"colorAccent\">#38BDF8</color>\n"
+                                + "</resources>\n"
+                },
+                {
+                        "cyber_glow_theme.xml",
+                        "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n"
+                                + "<resources>\n"
+                                + "    <color name=\"background\">#1A0933</color>\n"
+                                + "    <color name=\"key_background\">#31105E</color>\n"
+                                + "    <color name=\"text_color\">#FDF4FF</color>\n"
+                                + "    <color name=\"accent\">#EC4899</color>\n"
+                                + "</resources>\n"
+                },
+                {
+                        "kika_royal_sapphire_sample.apk",
+                        "TALGOL_THEME_APK_BRIDGE_V1\n"
+                                + "<resources>\n"
+                                + "  <color name=\"keyboard_bg\">#0F172A</color>\n"
+                                + "  <color name=\"key_bg\">#1D4ED8</color>\n"
+                                + "  <color name=\"key_text\">#FFFFFF</color>\n"
+                                + "  <color name=\"colorAccent\">#F59E0B</color>\n"
+                                + "</resources>\n"
+                },
+                {
+                        "playstore_emerald_wave.json",
+                        "{\n"
+                                + "  \"themeName\": \"Emerald Wave Bridge\",\n"
+                                + "  \"packageName\": \"com.playstore.theme.emerald.wave\",\n"
+                                + "  \"backgroundColor\": \"#022C22\",\n"
+                                + "  \"keyColor\": \"#065F46\",\n"
+                                + "  \"textColor\": \"#ECFDF5\",\n"
+                                + "  \"accent\": \"#10B981\",\n"
+                                + "  \"cornerRadius\": 12,\n"
+                                + "  \"glossy\": true\n"
+                                + "}\n"
+                }
+        };
+
+        for (String[] entry : samples) {
+            File target = new File(packageDir, entry[0]);
+            if (!target.exists()) {
+                try (FileOutputStream fos = new FileOutputStream(target, false)) {
+                    fos.write(entry[1].getBytes(StandardCharsets.UTF_8));
+                    fos.flush();
+                } catch (Exception ignored) {
+                }
+            }
         }
     }
 
@@ -361,7 +443,7 @@ public class MainActivity extends Activity {
             return "sitting";
         }
         String raw = folderType.trim().replace('\\', '/');
-        if (raw.toLowerCase().startsWith("talgol/")) {
+        if (raw.toLowerCase(Locale.US).startsWith("talgol/")) {
             raw = raw.substring("talgol/".length());
         } else if (raw.equalsIgnoreCase("talgol")) {
             return "layout";
@@ -382,11 +464,41 @@ public class MainActivity extends Activity {
         return result;
     }
 
+    private boolean isSupportedFileName(String name, String safeFolder) {
+        if (name == null) return false;
+        String lower = name.toLowerCase(Locale.US);
+        if ("backup/package".equalsIgnoreCase(safeFolder)) {
+            return lower.endsWith(".json")
+                    || lower.endsWith(".xml")
+                    || lower.endsWith(".apk")
+                    || lower.endsWith(".zip")
+                    || lower.endsWith(".txt");
+        }
+        return lower.endsWith(".json");
+    }
+
     private String sanitizeFileName(String fileName, String folder) {
         String base = fileName == null ? "" : fileName.replaceAll("[\\\\/:*?\"<>|\\s]+", "_").replaceAll("^_+|_+$", "");
         if (base.isEmpty()) base = "talgol_" + folder.replace('/', '_');
-        if (!base.toLowerCase().endsWith(".json")) base = base + ".json";
+        if (!isSupportedFileName(base, folder)) {
+            base = base + ".json";
+        }
         return base;
+    }
+
+    private String resolveColorHex(Resources res, String pkg, String[] candidateNames) {
+        if (res == null || pkg == null) return null;
+        for (String name : candidateNames) {
+            try {
+                int id = res.getIdentifier(name, "color", pkg);
+                if (id != 0) {
+                    int color = res.getColor(id, null);
+                    return String.format(Locale.US, "#%06X", (color & 0x00FFFFFF));
+                }
+            } catch (Exception ignored) {
+            }
+        }
+        return null;
     }
 
     private String readAllBytes(InputStream is) throws Exception {
@@ -452,7 +564,122 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public String getPackageVersion() {
+            try {
+                PackageInfo info = getPackageManager().getPackageInfo(getPackageName(), 0);
+                if (info != null && info.versionName != null) {
+                    return info.versionName;
+                }
+            } catch (Exception ignored) {
+            }
             return "1.0.0";
+        }
+
+        @JavascriptInterface
+        public String scanInstalledKeyboardThemes() {
+            JSONArray results = new JSONArray();
+            try {
+                PackageManager pm = getPackageManager();
+                String selfPkg = getPackageName();
+                Set<String> seen = new HashSet<>();
+
+                Set<String> themeIntentPkgs = new HashSet<>();
+                String[] themeActions = new String[]{
+                        "com.jb.gokeyboard.theme",
+                        "com.emoji.keyboard.theme",
+                        "com.kika.theme",
+                        "android.view.InputMethod"
+                };
+                for (String action : themeActions) {
+                    try {
+                        List<ResolveInfo> resolved = "android.view.InputMethod".equals(action)
+                                ? pm.queryIntentServices(new Intent(action), 0)
+                                : pm.queryIntentActivities(new Intent(action), 0);
+                        for (ResolveInfo ri : resolved) {
+                            if (ri.activityInfo != null && ri.activityInfo.packageName != null) {
+                                themeIntentPkgs.add(ri.activityInfo.packageName);
+                            } else if (ri.serviceInfo != null && ri.serviceInfo.packageName != null) {
+                                themeIntentPkgs.add(ri.serviceInfo.packageName);
+                            }
+                        }
+                    } catch (Exception ignored) {
+                    }
+                }
+
+                List<PackageInfo> installed = pm.getInstalledPackages(0);
+                for (PackageInfo pkgInfo : installed) {
+                    if (pkgInfo == null || pkgInfo.packageName == null) continue;
+                    String pkg = pkgInfo.packageName;
+                    if (pkg.equals(selfPkg) || seen.contains(pkg)) continue;
+                    ApplicationInfo appInfo = pkgInfo.applicationInfo;
+                    if (appInfo == null) continue;
+
+                    String label = "";
+                    try {
+                        CharSequence cs = pm.getApplicationLabel(appInfo);
+                        label = cs != null ? cs.toString() : "";
+                    } catch (Exception ignored) {
+                    }
+
+                    String lowerPkg = pkg.toLowerCase(Locale.US);
+                    String lowerLabel = label.toLowerCase(Locale.US);
+                    boolean isUserApp = (appInfo.flags & ApplicationInfo.FLAG_SYSTEM) == 0;
+                    boolean matchesThemeOrIme = themeIntentPkgs.contains(pkg)
+                            || lowerPkg.contains("keyboard")
+                            || lowerPkg.contains(".theme")
+                            || lowerPkg.contains("theme.")
+                            || lowerPkg.contains("keypad")
+                            || lowerPkg.contains("gokeyboard")
+                            || lowerPkg.contains("kika")
+                            || lowerPkg.contains("facemoji")
+                            || lowerPkg.contains("bobble")
+                            || lowerPkg.contains("swiftkey")
+                            || lowerPkg.contains("ridmik")
+                            || lowerPkg.contains("avro")
+                            || lowerPkg.contains("bijoy")
+                            || lowerPkg.contains("gboard")
+                            || lowerLabel.contains("keyboard")
+                            || lowerLabel.contains("theme")
+                            || lowerLabel.contains("keypad");
+
+                    if (!matchesThemeOrIme) continue;
+                    if (!isUserApp && !themeIntentPkgs.contains(pkg)) continue;
+
+                    seen.add(pkg);
+                    JSONObject item = new JSONObject();
+                    item.put("packageId", pkg);
+                    item.put("appName", label.isEmpty() ? pkg : label);
+                    item.put("versionName", pkgInfo.versionName != null ? pkgInfo.versionName : "");
+
+                    try {
+                        Resources appRes = pm.getResourcesForApplication(appInfo);
+                        String bgColor = resolveColorHex(appRes, pkg, new String[]{
+                                "keyboard_bg", "keyboard_background", "background_color", "bg_color",
+                                "colorPrimaryDark", "primary_dark", "background"
+                        });
+                        String keyColor = resolveColorHex(appRes, pkg, new String[]{
+                                "key_bg", "key_background", "button_bg", "key_normal_bg", "surface"
+                        });
+                        String textColor = resolveColorHex(appRes, pkg, new String[]{
+                                "key_text", "key_text_color", "text_color", "foreground"
+                        });
+                        String accentColor = resolveColorHex(appRes, pkg, new String[]{
+                                "colorAccent", "accent_color", "accent", "colorPrimary", "highlight"
+                        });
+                        if (bgColor != null) item.put("backgroundColor", bgColor);
+                        if (keyColor != null) item.put("keyColor", keyColor);
+                        if (textColor != null) item.put("textColor", textColor);
+                        if (accentColor != null) {
+                            item.put("accentColor", accentColor);
+                            item.put("primaryColor", accentColor);
+                        }
+                    } catch (Exception ignored) {
+                    }
+
+                    results.put(item);
+                }
+            } catch (Exception ignored) {
+            }
+            return results.toString();
         }
 
         @JavascriptInterface
@@ -587,7 +814,7 @@ public class MainActivity extends Activity {
             try {
                 File rootDir = new File(Environment.getExternalStorageDirectory(), "TalGol/" + safeFolder);
                 if (rootDir.exists() && rootDir.isDirectory() && rootDir.canRead()) {
-                    File[] files = rootDir.listFiles((dir, name) -> name.toLowerCase().endsWith(".json"));
+                    File[] files = rootDir.listFiles((dir, name) -> isSupportedFileName(name, safeFolder));
                     if (files != null) {
                         for (File f : files) {
                             JSONObject obj = new JSONObject();
@@ -654,7 +881,7 @@ public class MainActivity extends Activity {
                         if (cursor != null) {
                             while (cursor.moveToNext()) {
                                 String name = cursor.getString(0);
-                                if (name != null && name.toLowerCase().endsWith(".json")) {
+                                if (name != null && isSupportedFileName(name, safeFolder)) {
                                     JSONObject obj = new JSONObject();
                                     obj.put("name", name);
                                     obj.put("path", "Documents/TalGol/" + safeFolder + "/" + name);

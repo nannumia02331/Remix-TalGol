@@ -114,6 +114,7 @@ jobs:
         env:
           GRADLE_OPTS: "-Djava.net.preferIPv4Stack=true"
         run: |
+          keytool -list -keystore app/talgol-signing.p12 -storetype PKCS12 -storepass talgol2025
           for attempt in 1 2 3; do
             echo "Gradle assembleDebug attempt $attempt/3..."
             if gradle assembleDebug --no-daemon --max-workers=2 --console=plain --stacktrace; then

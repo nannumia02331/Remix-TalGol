@@ -20,6 +20,7 @@ export interface TalGolNativeBridge {
   readBackupFile?: (folderType: BackupFolderType, fileName: string) => string;
   exportBackupSaf?: (suggestedFileName: string, initialFolderHint: string, jsonContent: string) => void;
   importBackupSaf?: () => void;
+  scanInstalledKeyboardThemes?: () => string;
 }
 
 export interface TalGolIMEConnectionBridge {
@@ -330,4 +331,28 @@ export function requestNativeSafImport(): Promise<NativeSafImportResult> | null 
       resolve({ ok: false, error: 'Unable to invoke SAF import' });
     }
   });
+}
+
+export interface NativeInstalledThemeApp {
+  packageId: string;
+  appName: string;
+  versionName?: string;
+  primaryColor?: string;
+  accentColor?: string;
+  backgroundColor?: string;
+  keyColor?: string;
+  textColor?: string;
+}
+
+export function scanNativeInstalledKeyboardThemes(): NativeInstalledThemeApp[] {
+  if (typeof window === 'undefined' || !window.TalGolNativeIME?.scanInstalledKeyboardThemes) {
+    return [];
+  }
+  try {
+    const raw = window.TalGolNativeIME.scanInstalledKeyboardThemes();
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as NativeInstalledThemeApp[]) : [];
+  } catch {
+    return [];
+  }
 }

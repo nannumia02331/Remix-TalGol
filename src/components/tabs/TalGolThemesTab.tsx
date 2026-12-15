@@ -11,6 +11,7 @@ import {
   Sparkles,
   Trash2,
   Upload,
+  X,
 } from 'lucide-react';
 import {
   DEFAULT_PANDORA_ANIMATED_CONFIG,
@@ -350,6 +351,7 @@ export const TalGolThemesTab: React.FC<TalGolThemesTabProps> = memo(({
     particleOverlay: PandoraParticleEffect;
     animatedPreset?: PandoraWorldPreset;
   } | null>(null);
+  const [moveDialogTheme, setMoveDialogTheme] = useState<KeyboardTheme | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const importThemeRef = useRef<HTMLInputElement | null>(null);
 
@@ -656,6 +658,76 @@ export const TalGolThemesTab: React.FC<TalGolThemesTabProps> = memo(({
 
   const isPreviewSameAsActive = selectedPreviewTheme.id === state.activeThemeId;
 
+  const renderCardActions = (theme: KeyboardTheme, isActive: boolean, showDelete = false) => (
+    <div
+      className="flex flex-nowrap items-center justify-between gap-1 sm:gap-1.5 pt-2 border-t border-slate-100"
+      onClick={(e) => e.stopPropagation()}
+    >
+      <div className="flex items-center gap-1 sm:gap-1.5 min-w-0">
+        <button
+          type="button"
+          onClick={() => duplicateScheme(theme)}
+          className="px-2 sm:px-3 py-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-[11px] sm:text-xs font-semibold text-slate-700 flex items-center gap-1 sm:gap-1.5 whitespace-nowrap shrink-0"
+          title="Save editable copy"
+        >
+          <Copy className="w-3.5 h-3.5 shrink-0" />
+          Copy
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setMoveDialogTheme(theme)}
+          className="px-2 sm:px-3 py-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-[11px] sm:text-xs font-semibold text-slate-700 flex items-center gap-1 sm:gap-1.5 whitespace-nowrap shrink-0"
+          title={`Move ${theme.name} to category`}
+        >
+          <ArrowRightLeft className="w-3.5 h-3.5 shrink-0" />
+          Move
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            selectForPreview(theme);
+            setFullScreenPreviewTarget({
+              theme,
+              particleOverlay: 'none',
+            });
+          }}
+          className="px-2 sm:px-3 py-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-[11px] sm:text-xs font-semibold text-slate-700 flex items-center gap-1 sm:gap-1.5 whitespace-nowrap shrink-0"
+        >
+          <Eye className="w-3.5 h-3.5 shrink-0" />
+          Preview
+        </button>
+      </div>
+
+      <div className="flex items-center gap-1 sm:gap-1.5 shrink-0">
+        {showDelete && (theme.source === 'custom' || theme.source === 'playstore') && (
+          <button
+            type="button"
+            onClick={() => deleteCustomTheme(theme.id)}
+            className="p-2 rounded-xl border border-slate-200 text-slate-400 hover:text-rose-600 hover:border-rose-200 transition-colors shrink-0"
+            title="Delete Custom Theme"
+          >
+            <Trash2 className="w-3.5 h-3.5" />
+          </button>
+        )}
+
+        <button
+          type="button"
+          onClick={() => applyTheme(theme)}
+          className={`px-2.5 sm:px-4 py-2 rounded-xl text-[11px] sm:text-xs font-semibold flex items-center gap-1 sm:gap-1.5 whitespace-nowrap shrink-0 min-h-[38px] sm:min-h-[40px] transition-colors ${
+            isActive
+              ? 'bg-teal-600 text-white'
+              : 'bg-slate-900 hover:bg-slate-800 text-white'
+          }`}
+        >
+          <Check className="w-3.5 h-3.5 shrink-0" />
+          {isActive ? 'Applied' : 'Apply'}
+        </button>
+      </div>
+    </div>
+  );
+
   return (
     <div className="space-y-5">
       {/* Header + 13-Category Horizontal Scrollbar */}
@@ -838,7 +910,6 @@ export const TalGolThemesTab: React.FC<TalGolThemesTabProps> = memo(({
               {filteredClassicThemes.map((theme) => {
                 const isActive = theme.id === state.activeThemeId;
                 const isPreviewSelected = theme.id === selectedPreviewTheme.id;
-                const currentCat = getEffectiveThemeCategory(theme) as TalGolThemeCategoryId;
                 return (
                   <div
                     key={theme.id}
@@ -890,88 +961,7 @@ export const TalGolThemesTab: React.FC<TalGolThemesTabProps> = memo(({
                       <PandoraMiniKeyboardCardPreview theme={theme} />
                     </div>
 
-                    <div
-                      className="flex flex-col gap-2.5 pt-2 border-t border-slate-100"
-                      onClick={(e) => e.stopPropagation()}
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <label className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-600 flex-1 min-w-0">
-                          <ArrowRightLeft className="w-3.5 h-3.5 text-teal-600 shrink-0" />
-                          <span className="shrink-0">Move to:</span>
-                          <select
-                            aria-label={`Move ${theme.name} to category`}
-                            value={currentCat}
-                            onChange={(e) =>
-                              handleMoveThemeCategory(
-                                theme,
-                                e.target.value as TalGolThemeCategoryId
-                              )
-                            }
-                            className="flex-1 min-w-0 rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-[11px] font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-teal-500/30"
-                          >
-                            {TALGOL_THEME_CATEGORIES.map((catOption) => (
-                              <option key={catOption.id} value={catOption.id}>
-                                {catOption.label}
-                              </option>
-                            ))}
-                          </select>
-                        </label>
-                      </div>
-
-                      <div className="flex items-center justify-between gap-2">
-                        <div className="flex items-center gap-1.5">
-                          <button
-                            type="button"
-                            onClick={() => duplicateScheme(theme)}
-                            className="px-3 py-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-xs font-semibold text-slate-700 flex items-center gap-1.5 whitespace-nowrap shrink-0"
-                            title="Save editable copy"
-                          >
-                            <Copy className="w-3.5 h-3.5" />
-                            Copy
-                          </button>
-                          {(theme.source === 'custom' || theme.source === 'playstore') && (
-                            <button
-                              type="button"
-                              onClick={() => deleteCustomTheme(theme.id)}
-                              className="p-2 rounded-xl border border-slate-200 text-slate-400 hover:text-rose-600 hover:border-rose-200 transition-colors shrink-0"
-                              title="Delete Custom Theme"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
-                          )}
-                        </div>
-
-                        <div className="flex items-center gap-2">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              selectForPreview(theme);
-                              setFullScreenPreviewTarget({
-                                theme,
-                                particleOverlay: 'none',
-                              });
-                            }}
-                            className="px-3 py-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-xs font-semibold text-slate-700 flex items-center gap-1.5 whitespace-nowrap shrink-0"
-                          >
-                            <Eye className="w-3.5 h-3.5" />
-                            Preview
-                          </button>
-
-                          <button
-                            type="button"
-                            onClick={() => applyTheme(theme)}
-                            className={`px-4 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 min-h-[40px] transition-colors ${
-                              isActive
-                                ? 'bg-teal-600 text-white'
-                                : 'bg-slate-900 hover:bg-slate-800 text-white'
-                            }`}
-                          >
-                            <Check className="w-3.5 h-3.5" />
-                            {isActive ? 'Applied' : 'Apply'}
-                          </button>
-                        </div>
-                      </div>
-                    </div>
+                    {renderCardActions(theme, isActive, true)}
                   </div>
                 );
               })}
@@ -992,7 +982,6 @@ export const TalGolThemesTab: React.FC<TalGolThemesTabProps> = memo(({
                 {selectedCategoryThemes.map((theme) => {
                   const isActive = theme.id === state.activeThemeId;
                   const isPreviewSelected = theme.id === selectedPreviewTheme.id;
-                  const currentCat = getEffectiveThemeCategory(theme) as TalGolThemeCategoryId;
                   return (
                     <div
                       key={theme.id}
@@ -1037,65 +1026,7 @@ export const TalGolThemesTab: React.FC<TalGolThemesTabProps> = memo(({
                         </div>
                         <PandoraMiniKeyboardCardPreview theme={theme} />
                       </div>
-                      <div
-                        className="flex flex-col gap-2.5 pt-2 border-t border-slate-100"
-                        onClick={(e) => e.stopPropagation()}
-                      >
-                        <label className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-600">
-                          <ArrowRightLeft className="w-3.5 h-3.5 text-teal-600 shrink-0" />
-                          <span className="shrink-0">Move to:</span>
-                          <select
-                            aria-label={`Move ${theme.name} to category`}
-                            value={currentCat}
-                            onChange={(e) =>
-                              handleMoveThemeCategory(
-                                theme,
-                                e.target.value as TalGolThemeCategoryId
-                              )
-                            }
-                            className="flex-1 min-w-0 rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-[11px] font-semibold text-slate-800"
-                          >
-                            {TALGOL_THEME_CATEGORIES.map((catOption) => (
-                              <option key={catOption.id} value={catOption.id}>
-                                {catOption.label}
-                              </option>
-                            ))}
-                          </select>
-                        </label>
-                        <div className="flex items-center justify-between gap-2">
-                          <button
-                            type="button"
-                            onClick={() => duplicateScheme(theme)}
-                            className="px-3 py-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-xs font-semibold text-slate-700 flex items-center gap-1.5 whitespace-nowrap shrink-0"
-                          >
-                            <Copy className="w-3.5 h-3.5" />
-                            Copy
-                          </button>
-                          <div className="flex items-center gap-2">
-                            <button
-                              type="button"
-                              onClick={() => {
-                                selectForPreview(theme);
-                                setFullScreenPreviewTarget({ theme, particleOverlay: 'none' });
-                              }}
-                              className="px-3 py-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-xs font-semibold text-slate-700 flex items-center gap-1.5"
-                            >
-                              <Eye className="w-3.5 h-3.5" />
-                              Preview
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => applyTheme(theme)}
-                              className={`px-4 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 min-h-[40px] ${
-                                isActive ? 'bg-teal-600 text-white' : 'bg-slate-900 hover:bg-slate-800 text-white'
-                              }`}
-                            >
-                              <Check className="w-3.5 h-3.5" />
-                              {isActive ? 'Applied' : 'Apply'}
-                            </button>
-                          </div>
-                        </div>
-                      </div>
+                      {renderCardActions(theme, isActive, false)}
                     </div>
                   );
                 })}
@@ -1147,7 +1078,6 @@ export const TalGolThemesTab: React.FC<TalGolThemesTabProps> = memo(({
               {natureThemes.map((theme) => {
                 const isActive = theme.id === state.activeThemeId;
                 const isPreviewSelected = theme.id === selectedPreviewTheme.id;
-                const currentCat = getEffectiveThemeCategory(theme) as TalGolThemeCategoryId;
                 return (
                   <div
                     key={theme.id}
@@ -1200,74 +1130,7 @@ export const TalGolThemesTab: React.FC<TalGolThemesTabProps> = memo(({
                       <PandoraMiniKeyboardCardPreview theme={theme} />
                     </div>
 
-                    <div
-                      className="flex flex-col gap-2.5 pt-2 border-t border-slate-100"
-                      onClick={(e) => e.stopPropagation()}
-                    >
-                      <label className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-600">
-                        <ArrowRightLeft className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                        <span className="shrink-0">Move to:</span>
-                        <select
-                          aria-label={`Move ${theme.name} to category`}
-                          value={currentCat}
-                          onChange={(e) =>
-                            handleMoveThemeCategory(
-                              theme,
-                              e.target.value as TalGolThemeCategoryId
-                            )
-                          }
-                          className="flex-1 min-w-0 rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-[11px] font-semibold text-slate-800"
-                        >
-                          {TALGOL_THEME_CATEGORIES.map((catOption) => (
-                            <option key={catOption.id} value={catOption.id}>
-                              {catOption.label}
-                            </option>
-                          ))}
-                        </select>
-                      </label>
-
-                      <div className="flex items-center justify-between gap-2">
-                        <button
-                          type="button"
-                          onClick={() => duplicateScheme(theme)}
-                          className="px-3 py-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-xs font-semibold text-slate-700 flex items-center gap-1.5 whitespace-nowrap shrink-0"
-                          title="Save editable copy"
-                        >
-                          <Copy className="w-3.5 h-3.5" />
-                          Copy
-                        </button>
-
-                        <div className="flex items-center gap-2">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              selectForPreview(theme);
-                              setFullScreenPreviewTarget({
-                                theme,
-                                particleOverlay: 'none',
-                              });
-                            }}
-                            className="px-3 py-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-xs font-semibold text-slate-700 flex items-center gap-1.5 whitespace-nowrap shrink-0"
-                          >
-                            <Eye className="w-3.5 h-3.5" />
-                            Preview
-                          </button>
-
-                          <button
-                            type="button"
-                            onClick={() => applyTheme(theme)}
-                            className={`px-4 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 min-h-[40px] transition-colors ${
-                              isActive
-                                ? 'bg-teal-600 text-white'
-                                : 'bg-slate-900 hover:bg-slate-800 text-white'
-                            }`}
-                          >
-                            <Check className="w-3.5 h-3.5" />
-                            {isActive ? 'Applied' : 'Apply'}
-                          </button>
-                        </div>
-                      </div>
-                    </div>
+                    {renderCardActions(theme, isActive, false)}
                   </div>
                 );
               })}
@@ -1302,7 +1165,6 @@ export const TalGolThemesTab: React.FC<TalGolThemesTabProps> = memo(({
               {selectedCategoryThemes.map((theme) => {
                 const isActive = theme.id === state.activeThemeId;
                 const isPreviewSelected = theme.id === selectedPreviewTheme.id;
-                const currentCat = getEffectiveThemeCategory(theme) as TalGolThemeCategoryId;
                 return (
                   <div
                     key={theme.id}
@@ -1354,86 +1216,7 @@ export const TalGolThemesTab: React.FC<TalGolThemesTabProps> = memo(({
                       <PandoraMiniKeyboardCardPreview theme={theme} />
                     </div>
 
-                    <div
-                      className="flex flex-col gap-2.5 pt-2 border-t border-slate-100"
-                      onClick={(e) => e.stopPropagation()}
-                    >
-                      <label className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-600">
-                        <ArrowRightLeft className="w-3.5 h-3.5 text-violet-600 shrink-0" />
-                        <span className="shrink-0">Move to:</span>
-                        <select
-                          aria-label={`Move ${theme.name} to category`}
-                          value={currentCat}
-                          onChange={(e) =>
-                            handleMoveThemeCategory(
-                              theme,
-                              e.target.value as TalGolThemeCategoryId
-                            )
-                          }
-                          className="flex-1 min-w-0 rounded-lg border border-slate-200 bg-slate-50 px-2 py-1 text-[11px] font-semibold text-slate-800"
-                        >
-                          {TALGOL_THEME_CATEGORIES.map((catOption) => (
-                            <option key={catOption.id} value={catOption.id}>
-                              {catOption.label}
-                            </option>
-                          ))}
-                        </select>
-                      </label>
-
-                      <div className="flex items-center justify-between gap-2">
-                        <div className="flex items-center gap-1.5">
-                          <button
-                            type="button"
-                            onClick={() => duplicateScheme(theme)}
-                            className="px-3 py-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-xs font-semibold text-slate-700 flex items-center gap-1.5 whitespace-nowrap shrink-0"
-                            title="Save editable copy"
-                          >
-                            <Copy className="w-3.5 h-3.5" />
-                            Copy
-                          </button>
-                          {(theme.source === 'custom' || theme.source === 'playstore') && (
-                            <button
-                              type="button"
-                              onClick={() => deleteCustomTheme(theme.id)}
-                              className="p-2 rounded-xl border border-slate-200 text-slate-400 hover:text-rose-600 hover:border-rose-200 transition-colors shrink-0"
-                              title="Delete Custom Theme"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
-                          )}
-                        </div>
-
-                        <div className="flex items-center gap-2">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              selectForPreview(theme);
-                              setFullScreenPreviewTarget({
-                                theme,
-                                particleOverlay: 'none',
-                              });
-                            }}
-                            className="px-3 py-2 rounded-xl border border-slate-200 hover:bg-slate-50 text-xs font-semibold text-slate-700 flex items-center gap-1.5 whitespace-nowrap shrink-0"
-                          >
-                            <Eye className="w-3.5 h-3.5" />
-                            Preview
-                          </button>
-
-                          <button
-                            type="button"
-                            onClick={() => applyTheme(theme)}
-                            className={`px-4 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 min-h-[40px] transition-colors ${
-                              isActive
-                                ? 'bg-teal-600 text-white'
-                                : 'bg-slate-900 hover:bg-slate-800 text-white'
-                            }`}
-                          >
-                            <Check className="w-3.5 h-3.5" />
-                            {isActive ? 'Applied' : 'Apply'}
-                          </button>
-                        </div>
-                      </div>
-                    </div>
+                    {renderCardActions(theme, isActive, true)}
                   </div>
                 );
               })}
@@ -1446,7 +1229,7 @@ export const TalGolThemesTab: React.FC<TalGolThemesTabProps> = memo(({
             </div>
             <h2 className="text-base font-bold text-slate-900">{activeCategoryMeta.label}</h2>
             <p className="text-xs text-slate-600 max-w-md mx-auto">
-              অন্য যেকোনো ক্যাটাগরির থিম কার্ড থেকে &ldquo;Move to&rdquo; ব্যবহার করে সহজেই এখানে থিম মুভ করে রাখতে পারবেন।
+              অন্য যেকোনো ক্যাটাগরির থিম কার্ড থেকে &ldquo;Move&rdquo; বাটনে ক্লিক করে সহজেই এখানে থিম মুভ করে রাখতে পারবেন।
             </p>
             <div className="flex flex-wrap items-center justify-center gap-2">
               <button
@@ -1473,6 +1256,85 @@ export const TalGolThemesTab: React.FC<TalGolThemesTabProps> = memo(({
             </div>
           </div>
         ))}
+
+      {/* Move Theme Category Dialog Box */}
+      {moveDialogTheme && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Move ${moveDialogTheme.name} to category`}
+          className="fixed inset-0 z-50 bg-slate-950/55 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={() => setMoveDialogTheme(null)}
+        >
+          <div
+            className="bg-white rounded-3xl border border-slate-200 shadow-2xl max-w-md w-full overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="px-5 py-4 bg-gradient-to-r from-teal-50 via-sky-50 to-indigo-50 border-b border-slate-200 flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <div className="flex items-center gap-1.5 text-[11px] font-bold text-teal-700 uppercase tracking-wide">
+                  <ArrowRightLeft className="w-3.5 h-3.5" />
+                  <span>Move Theme to Category</span>
+                </div>
+                <h3 className="text-base font-extrabold text-slate-900 truncate mt-0.5">
+                  {moveDialogTheme.name}
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setMoveDialogTheme(null)}
+                aria-label="Close move category dialog"
+                className="p-2 rounded-xl border border-slate-200 bg-white text-slate-500 hover:text-slate-900"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-3 max-h-[65vh] overflow-y-auto space-y-1.5">
+              {TALGOL_THEME_CATEGORIES.map((catOption) => {
+                const currentCat = getEffectiveThemeCategory(moveDialogTheme) as TalGolThemeCategoryId;
+                const isCurrent = currentCat === catOption.id;
+                const count = categoryCounts[catOption.id] ?? 0;
+                return (
+                  <button
+                    key={catOption.id}
+                    type="button"
+                    onClick={() => {
+                      handleMoveThemeCategory(moveDialogTheme, catOption.id);
+                      setMoveDialogTheme(null);
+                    }}
+                    className={`w-full text-left px-3.5 py-2.5 rounded-2xl border transition-all flex items-center justify-between gap-3 ${
+                      isCurrent
+                        ? 'bg-teal-50 border-teal-500 ring-1 ring-teal-500/25'
+                        : 'bg-white border-slate-200 hover:border-teal-300 hover:bg-teal-50/40'
+                    }`}
+                  >
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <span className="text-sm font-bold text-slate-900">
+                          {catOption.label}
+                        </span>
+                        <span className="text-[11px] font-semibold text-slate-500 tabular-nums">
+                          ({count})
+                        </span>
+                      </div>
+                      <div className="text-[11px] text-slate-500 truncate mt-0.5">
+                        {catOption.subtitle}
+                      </div>
+                    </div>
+                    {isCurrent && (
+                      <span className="px-2 py-0.5 rounded-lg bg-teal-600 text-white text-[10px] font-bold shrink-0 flex items-center gap-1">
+                        <Check className="w-3 h-3" />
+                        Current
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Compact Keyboard-Only Preview Modal (Keyboard + Apply below) */}
       <CompactKeyboardPreviewModal

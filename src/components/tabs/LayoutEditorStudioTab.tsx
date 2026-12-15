@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   ArrowDown,
@@ -217,9 +217,11 @@ export const LayoutEditorStudioTab: React.FC<LayoutEditorStudioTabProps> = ({
   // Add Key Modal (Character Key vs Function Key)
   const [showAddKeyModal, setShowAddKeyModal] = useState(false);
 
+  const [heroBannerVisible, setHeroBannerVisible] = useState(true);
+
   // Selected Key Switch: 'view' (Label & Action) vs 'property' (Sliders)
   const [keyEditorMode, setKeyEditorMode] = useState<'view' | 'property'>('view');
-  const [labelActionExpanded, setLabelActionExpanded] = useState(true);
+  const [labelActionExpanded, setLabelActionExpanded] = useState(false);
   const [charBehaviorMode, setCharBehaviorMode] = useState<'normal' | 'shift'>('normal');
 
   // Drag-and-drop state inside preview
@@ -239,6 +241,14 @@ export const LayoutEditorStudioTab: React.FC<LayoutEditorStudioTabProps> = ({
   const fontFileRef = useRef<HTMLInputElement | null>(null);
   const iconFileRef = useRef<HTMLInputElement | null>(null);
   const keyImageFileRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    setHeroBannerVisible(true);
+    const timer = window.setTimeout(() => {
+      setHeroBannerVisible(false);
+    }, 5000);
+    return () => window.clearTimeout(timer);
+  }, []);
 
   const editingLayout =
     state.layouts.find((l) => l.id === editingLayoutId) || state.layouts[0];
@@ -1241,16 +1251,21 @@ export const LayoutEditorStudioTab: React.FC<LayoutEditorStudioTabProps> = ({
         </div>
       )}
 
-      {/* 1. HERO IMAGE BANNER + CREATE/IMPORT/BACKUP + SAVE/SAVE AS/SET DEFAULT */}
+      {/* 1. HERO IMAGE BANNER (auto-hides 5s after entering tab) + CREATE/IMPORT/BACKUP + SAVE/SAVE AS/SET DEFAULT */}
       <div className={`${GLASS_CARD} p-2.5 sm:p-3 space-y-2.5 bg-gradient-to-b from-slate-900/5 via-sky-50/85 to-indigo-50/90 border-sky-200 overflow-hidden`}>
-        <div className="relative rounded-2xl overflow-hidden border border-indigo-300/60 shadow-[0_10px_28px_rgba(30,58,138,0.22)]">
-          <img
-            src="/assets/aistudio/file_0000000001bc820bbe51a7fc1f963c8a_3c9b9ada.png"
-            alt="TalGol Layout Editor Studio"
-            referrerPolicy="no-referrer"
-            className="w-full aspect-[3/2] object-cover block"
-          />
-        </div>
+        {heroBannerVisible && (
+          <div
+            data-testid="layout-studio-hero-banner"
+            className="relative rounded-2xl overflow-hidden border border-indigo-300/60 shadow-[0_10px_28px_rgba(30,58,138,0.22)] transition-all duration-300"
+          >
+            <img
+              src="/assets/aistudio/file_0000000001bc820bbe51a7fc1f963c8a_3c9b9ada.png"
+              alt="TalGol Layout Editor Studio"
+              referrerPolicy="no-referrer"
+              className="w-full aspect-[3/2] object-cover block"
+            />
+          </div>
+        )}
 
         <div className="grid grid-cols-3 gap-2">
           <button
@@ -1333,25 +1348,28 @@ export const LayoutEditorStudioTab: React.FC<LayoutEditorStudioTabProps> = ({
 
       {/* 2. EDIT EXISTING LAYOUT + LAYOUT NAME TEXTVIEW + LANGUAGE + LAYOUT MODE + LAYOUT TYPE + FONT */}
       <div className={`${GLASS_CARD} p-2.5 sm:p-3 space-y-2.5 bg-emerald-50/45 border-emerald-200`}>
-        {/* Animated Stylish Edit Existing Layout Button */}
+        {/* Edit Existing Layout Button (styled like Layout Name textview) */}
         <div className="flex flex-col sm:flex-row gap-2 sm:items-center justify-between">
           <button
             type="button"
+            data-testid="edit-existing-layout-btn"
             onClick={() => setShowEditExistingModal(true)}
-            className="group relative overflow-hidden w-full sm:w-auto flex-1 min-h-[46px] px-4 py-2 rounded-2xl bg-gradient-to-r from-indigo-600 via-violet-600 to-fuchsia-600 text-white font-extrabold text-xs sm:text-sm inline-flex items-center justify-between gap-3 border border-indigo-300/75 shadow-[0_5px_0_#4338ca,0_10px_22px_rgba(99,102,241,0.32)] hover:brightness-110 active:translate-y-[2px] active:shadow-[0_2px_0_#4338ca] transition-all"
+            className="group relative overflow-hidden w-full sm:w-auto flex-1 min-h-[42px] px-3.5 py-2 rounded-2xl border-2 border-indigo-300/90 bg-gradient-to-r from-white via-sky-50/90 to-indigo-50/90 shadow-[inset_0_1px_2px_rgba(255,255,255,0.95),0_4px_12px_rgba(79,70,229,0.12)] hover:border-indigo-400 hover:brightness-[0.99] active:scale-[0.995] transition-all inline-flex items-center justify-between gap-2"
           >
-            <span
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-y-0 left-0 w-1/3 bg-gradient-to-r from-transparent via-white/30 to-transparent animate-talgol-studio-sheen"
-            />
-            <span className="relative z-10 inline-flex items-center gap-2 whitespace-nowrap">
-              <Layers className="w-4 h-4 shrink-0 text-amber-300" />
-              <span>Edit Existing Layout</span>
+            <span className="inline-flex items-center gap-2 whitespace-nowrap">
+              <span className="w-2.5 h-2.5 rounded-full bg-gradient-to-r from-indigo-500 to-fuchsia-500 shrink-0 shadow-xs" />
+              <span className="text-xs sm:text-sm font-extrabold text-slate-900">
+                Edit Existing Layout
+              </span>
             </span>
-            <span className="relative z-10 inline-flex items-center gap-1.5 text-[11px] font-semibold text-indigo-100 truncate max-w-[52%]">
-              <span className="truncate">{editingLayout.name}</span>
-              <span className="tabular-nums opacity-85">({state.layouts.length})</span>
-              <ChevronDown className="w-4 h-4 shrink-0 group-hover:translate-y-0.5 transition-transform" />
+            <span className="inline-flex items-center gap-1.5 min-w-0 max-w-[58%]">
+              <span className="text-xs font-extrabold text-indigo-800 truncate">
+                {editingLayout.name}
+              </span>
+              <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-lg bg-indigo-100 text-indigo-800 border border-indigo-200 tabular-nums shrink-0">
+                {state.layouts.length}
+              </span>
+              <ChevronDown className="w-4 h-4 text-indigo-600 shrink-0 group-hover:translate-y-0.5 transition-transform" />
             </span>
           </button>
         </div>
@@ -1854,45 +1872,48 @@ export const LayoutEditorStudioTab: React.FC<LayoutEditorStudioTabProps> = ({
 
         {/* Key Left/Right & Row Up/Down Move + Live Key Width (Weight & px) & Row Height Sliders */}
         <div className={`${GLASS_SUBCARD} p-2.5 space-y-2`}>
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="p-1 rounded-lg bg-sky-50 text-sky-600 border border-sky-100 shrink-0" title="Move Key / Row">
+          <div
+            data-testid="key-row-move-bar"
+            className="flex flex-nowrap items-center gap-1 sm:gap-1.5"
+          >
+            <span className="hidden sm:inline-flex p-1 rounded-lg bg-sky-50 text-sky-600 border border-sky-100 shrink-0" title="Move Key / Row">
               <GripHorizontal className="w-4 h-4" />
             </span>
             <button
               type="button"
               disabled={!selectedKey}
               onClick={() => handleMoveKey(-1)}
-              className={GLOSS_BTN_GLASS}
+              className={`${GLOSS_BTN_GLASS} flex-1 min-w-0 !px-1.5 sm:!px-2.5 !py-2 !gap-1 !text-[10.5px] sm:!text-xs whitespace-nowrap`}
             >
-              <ArrowLeft className="w-4 h-4" />
-              Key Left
+              <ArrowLeft className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" />
+              <span>Key Left</span>
             </button>
             <button
               type="button"
               disabled={!selectedKey}
               onClick={() => handleMoveKey(1)}
-              className={GLOSS_BTN_GLASS}
+              className={`${GLOSS_BTN_GLASS} flex-1 min-w-0 !px-1.5 sm:!px-2.5 !py-2 !gap-1 !text-[10.5px] sm:!text-xs whitespace-nowrap`}
             >
-              Key Right
-              <ArrowRight className="w-4 h-4" />
+              <span>Key Right</span>
+              <ArrowRight className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" />
             </button>
             <button
               type="button"
               disabled={!selectedKeyRow}
               onClick={() => handleMoveRow(-1)}
-              className={GLOSS_BTN_GLASS}
+              className={`${GLOSS_BTN_GLASS} flex-1 min-w-0 !px-1.5 sm:!px-2.5 !py-2 !gap-1 !text-[10.5px] sm:!text-xs whitespace-nowrap`}
             >
-              <ArrowUp className="w-4 h-4" />
-              Row Up
+              <ArrowUp className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" />
+              <span>Row Up</span>
             </button>
             <button
               type="button"
               disabled={!selectedKeyRow}
               onClick={() => handleMoveRow(1)}
-              className={GLOSS_BTN_GLASS}
+              className={`${GLOSS_BTN_GLASS} flex-1 min-w-0 !px-1.5 sm:!px-2.5 !py-2 !gap-1 !text-[10.5px] sm:!text-xs whitespace-nowrap`}
             >
-              <ArrowDown className="w-4 h-4" />
-              Row Down
+              <ArrowDown className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" />
+              <span>Row Down</span>
             </button>
           </div>
 

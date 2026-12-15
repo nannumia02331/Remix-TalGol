@@ -7,14 +7,30 @@
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29" />
     <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
+    <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
 
-    <!-- Android 11+ (API 30+) package visibility for Google Speech Services & Voice Typing -->
+    <!-- Android 11+ (API 30+) package visibility for Speech Services, IMEs & Keyboard Theme Apps -->
     <queries>
         <intent>
             <action android:name="android.speech.RecognitionService" />
         </intent>
         <intent>
             <action android:name="android.speech.action.RECOGNIZE_SPEECH" />
+        </intent>
+        <intent>
+            <action android:name="android.view.InputMethod" />
+        </intent>
+        <intent>
+            <action android:name="com.jb.gokeyboard.theme" />
+        </intent>
+        <intent>
+            <action android:name="com.emoji.keyboard.theme" />
+        </intent>
+        <intent>
+            <action android:name="com.kika.theme" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
         </intent>
         <package android:name="com.google.android.googlequicksearchbox" />
         <package android:name="com.google.android.tts" />

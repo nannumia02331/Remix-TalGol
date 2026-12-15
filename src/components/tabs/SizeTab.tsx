@@ -148,7 +148,7 @@ export const SizeTab: React.FC<SizeTabProps> = ({
     state.layouts.find((l) => l.id === activePreviewLayoutId) || state.layouts[0];
 
   const [openSections, setOpenSections] = useState<Record<SizeTabSectionId, boolean>>({
-    dimensions: true,
+    dimensions: false,
     margins: false,
     per_row: false,
     per_key: false,

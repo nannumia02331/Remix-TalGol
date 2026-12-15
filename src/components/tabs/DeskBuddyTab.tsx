@@ -83,9 +83,9 @@ const GLASSES_OPTIONS: Array<{ id: DeskBuddyGlassesStyle; label: string }> = [
 ];
 
 const DEFAULT_OPEN_SECTIONS: Record<DeskBuddySectionId, boolean> = {
-  slots: true,
-  simulator: true,
-  character: true,
+  slots: false,
+  simulator: false,
+  character: false,
   customization: false,
   activities: false,
   settings: false,

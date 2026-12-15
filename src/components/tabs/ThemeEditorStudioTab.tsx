@@ -10,8 +10,10 @@ import {
   PackageCheck,
   Palette,
   Plus,
+  RefreshCw,
   RotateCcw,
   Save,
+  Smartphone,
   Sparkles,
   Store,
   Trash2,
@@ -34,9 +36,13 @@ import {
   TalGolState,
 } from '../../types/keyboard';
 import {
+  isRunningInsideAndroidApk,
+  listNativeBackupFiles,
+  readNativeBackupFile,
   requestNativeSafExport,
   requestNativeSafImport,
   saveNativeBackupFile,
+  scanNativeInstalledKeyboardThemes,
 } from '../../utils/androidBridge';
 import { parseCustomCss } from '../../utils/cssParser';
 import {
@@ -48,7 +54,13 @@ import {
 } from '../../utils/fontManager';
 import { getKeyImageObjectStyle, KEY_IMAGE_SCALE_OPTIONS } from '../../utils/keyImageScale';
 import { getKeyShapeStylePatch } from '../../utils/keyShapes';
-import { parseExternalPlayStoreTheme } from '../../utils/playStoreThemeBridge';
+import {
+  buildThemeFromInstalledApp,
+  InstalledKeyboardThemeApp,
+  parseExternalPlayStoreTheme,
+  SAMPLE_THEME_PACKAGES,
+  SampleThemePackageEntry,
+} from '../../utils/playStoreThemeBridge';
 import { BUILTIN_SOUND_PROFILES } from '../../utils/soundEngine';
 import { downloadJsonFile, fileToDataUrl } from '../../utils/storage';
 import { ThemeBackgroundLayer } from '../ThemeBackgroundLayer';
@@ -172,14 +184,11 @@ export const ThemeEditorStudioTab: React.FC<ThemeEditorStudioTabProps> = ({
   const [copiedKeyStyle, setCopiedKeyStyle] = useState<Partial<KeyVisualStyle> | null>(null);
   const [playStorePackageInput, setPlayStorePackageInput] = useState('');
   const [autoAdaptPlayStore, setAutoAdaptPlayStore] = useState(true);
+  const [installedThemeApps, setInstalledThemeApps] = useState<InstalledKeyboardThemeApp[]>([]);
+  const [installedScanRan, setInstalledScanRan] = useState(false);
+  const [showSamplePackages, setShowSamplePackages] = useState(false);
+  const [nativePackageFiles, setNativePackageFiles] = useState<Array<{ name: string; path: string }>>([]);
   const [banner, setBanner] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
-
-  // Backup/Import SAF settings
-  const [backupFolder, setBackupFolder] = useState<string>('backup/theme');
-  const [customFolderName, setCustomFolderName] = useState<string>('');
-  const [backupFileName, setBackupFileName] = useState<string>(() =>
-    sanitizeSlug(activeTheme.name, 'talgol_theme')
-  );
 
   const bgFileRef = useRef<HTMLInputElement | null>(null);
   const keyImgRef = useRef<HTMLInputElement | null>(null);
@@ -194,11 +203,24 @@ export const ThemeEditorStudioTab: React.FC<ThemeEditorStudioTabProps> = ({
     : undefined;
   const focusedTheme = importedThemeObj || activeTheme;
 
-  // Sync draftName & backup filename when focused theme switches
+  // Sync draftName when focused theme switches
   useEffect(() => {
     setDraftName(focusedTheme.name);
-    setBackupFileName(sanitizeSlug(focusedTheme.name, 'talgol_theme'));
   }, [focusedTheme.id, focusedTheme.name]);
+
+  // Scan installed theme apps & TalGol/backup/package folder when running in Android APK
+  useEffect(() => {
+    if (isRunningInsideAndroidApk()) {
+      const scanned = scanNativeInstalledKeyboardThemes();
+      if (scanned.length > 0) {
+        setInstalledThemeApps(scanned);
+      }
+      const files = listNativeBackupFiles('backup/package');
+      if (files.length > 0) {
+        setNativePackageFiles(files.map((f) => ({ name: f.name, path: f.path })));
+      }
+    }
+  }, []);
 
   // Ensure selectedKeyIds stays valid if user switches layout
   useEffect(() => {
@@ -343,12 +365,10 @@ export const ThemeEditorStudioTab: React.FC<ThemeEditorStudioTabProps> = ({
   };
 
   // ======================== Top SAF Backup & Import ========================
-  const resolvedFolderPath = customFolderName.trim()
-    ? `backup/theme/${sanitizeSlug(customFolderName, 'custom')}`
-    : backupFolder;
+  const resolvedFolderPath = 'backup/theme';
 
   const handleSafBackup = async () => {
-    const fileBase = sanitizeSlug(backupFileName || draftName || focusedTheme.name, 'talgol_theme');
+    const fileBase = sanitizeSlug(draftName || focusedTheme.name, 'talgol_theme');
     const finalFileName = fileBase.toLowerCase().endsWith('.json') ? fileBase : `${fileBase}.json`;
     const toExport: KeyboardTheme = {
       ...focusedTheme,
@@ -542,6 +562,87 @@ export const ThemeEditorStudioTab: React.FC<ThemeEditorStudioTabProps> = ({
     setDraftName(bridged.name);
     setPlayStorePackageInput('');
     flash(`Bridged & activated Play Store package: ${pkg}`);
+  };
+
+  const handleScanInstalledThemeApps = () => {
+    setInstalledScanRan(true);
+    const scanned = scanNativeInstalledKeyboardThemes();
+    setInstalledThemeApps(scanned);
+    if (isRunningInsideAndroidApk()) {
+      const files = listNativeBackupFiles('backup/package');
+      setNativePackageFiles(files.map((f) => ({ name: f.name, path: f.path })));
+    }
+    if (scanned.length > 0) {
+      flash(`Found ${scanned.length} installed keyboard theme app(s) on device`);
+    } else {
+      flash(
+        isRunningInsideAndroidApk()
+          ? 'No third-party keyboard theme apps installed yet — use a sample package or enter package ID'
+          : 'Device scan runs inside TalGol Android APK; use Package ID, file upload, or TalGol/backup/package samples below'
+      );
+    }
+  };
+
+  const handleApplyInstalledApp = (app: InstalledKeyboardThemeApp) => {
+    const built = buildThemeFromInstalledApp(app, autoAdaptPlayStore);
+    onUpdateState((prev) => {
+      const existingIdx = prev.themes.findIndex(
+        (t) => t.externalPackageId === app.packageId || t.id === built.id
+      );
+      const nextThemes =
+        existingIdx >= 0
+          ? prev.themes.map((t, idx) => (idx === existingIdx ? built : t))
+          : [...prev.themes, built];
+      return {
+        ...prev,
+        themes: nextThemes,
+        activeThemeId: built.id,
+      };
+    });
+    setImportedThemeId(built.id);
+    setDraftName(built.name);
+    flash(`Applied installed app theme "${app.appName || app.packageId}"`);
+  };
+
+  const handleImportSamplePackage = (sample: SampleThemePackageEntry) => {
+    const parsed = parseExternalPlayStoreTheme(sample.content, sample.fileName);
+    if (!parsed) {
+      flash(`Could not parse ${sample.fileName}`, 'err');
+      return;
+    }
+    onUpdateState((prev) => {
+      const existing = prev.themes.find((t) => t.name === parsed.name && t.source === 'playstore');
+      const nextThemes = existing ? prev.themes : [...prev.themes, parsed];
+      return {
+        ...prev,
+        themes: nextThemes,
+        activeThemeId: existing ? existing.id : parsed.id,
+      };
+    });
+    setImportedThemeId(parsed.id);
+    setDraftName(parsed.name);
+    flash(`Imported ${sample.format} package "${sample.title}" from ${sample.storagePath}`);
+  };
+
+  const handleImportNativePackageFile = (fileName: string) => {
+    const content = readNativeBackupFile('backup/package', fileName);
+    if (!content) {
+      flash(`Could not read TalGol/backup/package/${fileName}`, 'err');
+      return;
+    }
+    const parsed = parseExternalPlayStoreTheme(content, fileName);
+    if (!parsed) {
+      flash(`Unsupported format in ${fileName}`, 'err');
+      return;
+    }
+    onUpdateState((prev) => ({
+      ...prev,
+      themes: [...prev.themes, parsed],
+      activeThemeId: parsed.id,
+    }));
+    setImportedThemeId(parsed.id);
+    setDraftName(parsed.name);
+    flash(`Imported "${parsed.name}" from TalGol/backup/package/${fileName}`);
   };
 
   const handleUploadExternalThemePackage = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -857,49 +958,6 @@ export const ThemeEditorStudioTab: React.FC<ThemeEditorStudioTabProps> = ({
               Import
             </button>
           </div>
-        </div>
-
-        {/* SAF Folder & Backup Filename */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-          <label className="block">
-            <span className="text-[11px] font-semibold text-slate-700 flex items-center gap-1 mb-0.5">
-              <FolderOpen className="w-3.5 h-3.5 text-teal-700" />
-              Theme Backup Folder
-            </span>
-            <select
-              value={backupFolder}
-              onChange={(e) => setBackupFolder(e.target.value)}
-              className={themeInput('sky')}
-            >
-              <option value="backup/theme">TalGol/backup/theme</option>
-            </select>
-          </label>
-
-          <label className="block">
-            <span className="text-[11px] font-semibold text-slate-700 block mb-0.5">
-              Custom Subfolder (Optional)
-            </span>
-            <input
-              type="text"
-              value={customFolderName}
-              onChange={(e) => setCustomFolderName(e.target.value)}
-              placeholder="e.g. aurora_pack"
-              className={themeInput('violet')}
-            />
-          </label>
-
-          <label className="block">
-            <span className="text-[11px] font-semibold text-slate-700 block mb-0.5">
-              Backup Filename (.json)
-            </span>
-            <input
-              type="text"
-              value={backupFileName}
-              onChange={(e) => setBackupFileName(e.target.value)}
-              placeholder="talgol_theme"
-              className={`${themeInput('amber')} font-mono-tabular`}
-            />
-          </label>
         </div>
 
         {/* Layout Selection for Per-Layout Theme Editing */}
@@ -2290,6 +2348,14 @@ export const ThemeEditorStudioTab: React.FC<ThemeEditorStudioTabProps> = ({
             </button>
             <button
               type="button"
+              onClick={handleScanInstalledThemeApps}
+              className={GLOSS_BTN_VIOLET}
+            >
+              <Smartphone className="w-3.5 h-3.5" />
+              Scan Installed Apps
+            </button>
+            <button
+              type="button"
               onClick={() => playStoreFileRef.current?.click()}
               className={GLOSS_BTN_BLUE}
             >
@@ -2306,9 +2372,146 @@ export const ThemeEditorStudioTab: React.FC<ThemeEditorStudioTabProps> = ({
           </div>
         </div>
 
+        {/* Installed Keyboard Theme Apps Support */}
+        {(installedThemeApps.length > 0 || installedScanRan) && (
+          <div className={`${GLASS_SUBCARD} p-2.5 space-y-2 border-indigo-200/80`}>
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5 text-xs font-bold text-slate-900">
+                <Smartphone className="w-4 h-4 text-indigo-600" />
+                <span>Installed Keyboard Theme Apps ({installedThemeApps.length})</span>
+              </div>
+              <button
+                type="button"
+                onClick={handleScanInstalledThemeApps}
+                className="px-2.5 py-1 rounded-lg border border-indigo-200 bg-white text-[11px] font-semibold text-indigo-700 hover:bg-indigo-50 inline-flex items-center gap-1"
+              >
+                <RefreshCw className="w-3 h-3" />
+                Rescan
+              </button>
+            </div>
+            {installedThemeApps.length === 0 ? (
+              <p className="text-[11px] text-slate-600">
+                Play Store থেকে ইনস্টল করা কীবোর্ড থিম অ্যাপগুলো ফোনের APK ভার্সনে অটো-ডিটেক্ট হবে অথবা উপরে প্যাকেজ আইডি / নিচের TalGol/backup/package স্যাম্পল থেকে ইম্পোর্ট করুন।
+              </p>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                {installedThemeApps.map((app) => {
+                  const isActive = state.themes.some(
+                    (t) => t.id === state.activeThemeId && t.externalPackageId === app.packageId
+                  );
+                  return (
+                    <div
+                      key={app.packageId}
+                      className="rounded-xl border border-indigo-200 bg-white/90 p-2 flex items-center justify-between gap-2"
+                    >
+                      <div className="min-w-0">
+                        <div className="text-xs font-bold text-slate-900 truncate">
+                          {app.appName || app.packageId}
+                        </div>
+                        <div className="text-[10px] font-mono-tabular text-slate-500 truncate">
+                          {app.packageId}
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => handleApplyInstalledApp(app)}
+                        className={`px-2.5 py-1.5 rounded-xl text-[11px] font-semibold shrink-0 ${
+                          isActive
+                            ? 'bg-teal-600 text-white'
+                            : 'bg-indigo-600 hover:bg-indigo-700 text-white'
+                        }`}
+                      >
+                        {isActive ? 'Active' : 'Use Theme'}
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Sample Packages in TalGol/backup/package (Initially Hidden) */}
+        <div className={`${GLASS_SUBCARD} p-2.5 space-y-2 border-amber-200/80`}>
+          <button
+            type="button"
+            onClick={() => setShowSamplePackages((v) => !v)}
+            className="w-full flex items-center justify-between gap-2 text-left"
+          >
+            <div className="flex items-center gap-2 min-w-0">
+              <FolderOpen className="w-4 h-4 text-amber-600 shrink-0" />
+              <div className="min-w-0">
+                <div className="text-xs font-bold text-slate-900 truncate">
+                  Sample Theme Packages (TalGol/backup/package)
+                </div>
+              </div>
+            </div>
+            <span className="px-2.5 py-1 rounded-lg border border-amber-200 bg-white text-[11px] font-semibold text-slate-700 shrink-0">
+              {showSamplePackages ? 'Hide' : 'Show'}
+            </span>
+          </button>
+
+          {showSamplePackages && (
+            <div className="space-y-2 pt-1 border-t border-amber-200/60">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                {SAMPLE_THEME_PACKAGES.map((sample) => (
+                  <div
+                    key={sample.fileName}
+                    className="rounded-xl border border-amber-200/80 bg-white/90 p-2.5 flex items-center justify-between gap-2"
+                  >
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5">
+                        <span className="px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 text-[10px] font-extrabold">
+                          {sample.format}
+                        </span>
+                        <span className="text-xs font-bold text-slate-900 truncate">
+                          {sample.title}
+                        </span>
+                      </div>
+                      <div className="text-[10px] font-mono-tabular text-slate-500 truncate mt-0.5">
+                        {sample.storagePath}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleImportSamplePackage(sample)}
+                      className="px-2.5 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-semibold shrink-0"
+                    >
+                      Import
+                    </button>
+                  </div>
+                ))}
+
+                {nativePackageFiles
+                  .filter((nf) => !SAMPLE_THEME_PACKAGES.some((s) => s.fileName === nf.name))
+                  .map((nf) => (
+                    <div
+                      key={nf.name}
+                      className="rounded-xl border border-teal-200 bg-white/90 p-2.5 flex items-center justify-between gap-2"
+                    >
+                      <div className="min-w-0">
+                        <div className="text-xs font-bold text-slate-900 truncate">{nf.name}</div>
+                        <div className="text-[10px] font-mono-tabular text-slate-500 truncate">
+                          {nf.path}
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => handleImportNativePackageFile(nf.name)}
+                        className="px-2.5 py-1.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-[11px] font-semibold shrink-0"
+                      >
+                        Import
+                      </button>
+                    </div>
+                  ))}
+              </div>
+            </div>
+          )}
+        </div>
+
         <div>
           <div className="text-xs font-bold text-slate-800 mb-1.5">
-            Detected Play Store Keyboard Theme Packs
+            Detected Play Store Keyboard Theme Packs ({PLAYSTORE_THEME_PACKS.length})
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
             {PLAYSTORE_THEME_PACKS.map((pack) => {
