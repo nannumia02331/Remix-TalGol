@@ -1418,3 +1418,44 @@
   animation: talgol-3d-cta-pulse 2.2s ease-in-out infinite;
 }
 
+@keyframes talgol-studio-sheen {
+  0% { transform: translateX(-130%) skewX(-20deg); }
+  45%, 100% { transform: translateX(220%) skewX(-20deg); }
+}
+
+@keyframes talgol-studio-save-pop {
+  0% { opacity: 0; transform: translateY(10px) scale(0.92); }
+  25% { opacity: 1; transform: translateY(-2px) scale(1.04); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes talgol-studio-confirm-rise {
+  0% { opacity: 0.45; transform: translateY(8px) scale(0.94); }
+  65% { opacity: 1; transform: translateY(-2px) scale(1.03); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes talgol-studio-shake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-5px); }
+  45% { transform: translateX(5px); }
+  70% { transform: translateX(-3px); }
+}
+
+.animate-talgol-studio-sheen {
+  animation: talgol-studio-sheen 3.2s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+.animate-talgol-studio-save-pop {
+  animation: talgol-studio-save-pop 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-talgol-studio-confirm-rise {
+  animation: talgol-studio-confirm-rise 180ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-talgol-studio-shake {
+  animation: talgol-studio-shake 280ms ease-out;
+}
+
+

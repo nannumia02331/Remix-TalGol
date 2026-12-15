@@ -329,14 +329,17 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
           <div className="p-4 sm:p-6 border-t border-indigo-100 bg-white/75">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
               {categoryLabels.map(({ key, syncKey, title, categoryFilter, cardClass, labelClass, selectClass }) => {
-                const matching = state.layouts.filter(
-                  (l) => !categoryFilter || l.category === categoryFilter || l.category === 'custom'
-                );
-                const resolvedVal =
+                const currentAssignedId =
                   settings.defaultLayouts[key] ??
-                  (syncKey ? settings.defaultLayouts[syncKey] : undefined) ??
-                  matching[0]?.id ??
-                  '';
+                  (syncKey ? settings.defaultLayouts[syncKey] : undefined);
+                const matching = state.layouts.filter(
+                  (l) =>
+                    !categoryFilter ||
+                    l.category === categoryFilter ||
+                    l.category === 'custom' ||
+                    l.id === currentAssignedId
+                );
+                const resolvedVal = currentAssignedId ?? matching[0]?.id ?? '';
                 return (
                   <label key={key} className={`block rounded-xl border p-3.5 ${cardClass}`}>
                     <span className={`text-xs font-bold block mb-1.5 ${labelClass}`}>{title}</span>

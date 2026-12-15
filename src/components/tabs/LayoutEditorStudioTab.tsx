@@ -1,16 +1,17 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  AlertTriangle,
   ArrowDown,
   ArrowLeft,
   ArrowRight,
   ArrowUp,
   Check,
+  CheckCircle2,
   ChevronDown,
   ChevronUp,
   CopyPlus,
   Download,
   FileUp,
-  FolderOpen,
   GripHorizontal,
   Image as ImageIcon,
   Layers,
@@ -25,6 +26,7 @@ import {
   Trash2,
   Type,
   Upload,
+  Wand2,
   X,
 } from 'lucide-react';
 import {
@@ -69,6 +71,16 @@ import {
   KEY_DESIGN_PRESETS,
   resolveKeyCustomDesignStyle,
 } from '../../utils/keyXmlParser';
+import {
+  applyDefaultLayoutAssignment,
+  createSaveAsLayout,
+  DEFAULT_LAYOUT_TYPE_OPTIONS,
+  DefaultLayoutTypeId,
+  getAssignedDefaultTypeIdsForLayout,
+  overwriteExistingLayout,
+  parseImportedLayoutsJson,
+  validateUniqueLayoutName,
+} from '../../utils/layoutStudioLogic';
 import { downloadJsonFile, fileToDataUrl } from '../../utils/storage';
 import {
   ANIMATED_SVG_STYLE_PRESETS,
@@ -174,11 +186,27 @@ export const LayoutEditorStudioTab: React.FC<LayoutEditorStudioTabProps> = ({
   const [selectedRowId, setSelectedRowId] = useState<string | null>(null);
   const [selectedKeyId, setSelectedKeyId] = useState<string | null>(null);
 
-  // Top & Bottom SAF Backup/Import settings
-  const [backupFolder, setBackupFolder] = useState<string>('layout/Bengali');
-  const [customFolderName, setCustomFolderName] = useState<string>('');
-  const [backupFileName, setBackupFileName] = useState<string>('talgol_layout_backup');
   const [notice, setNotice] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+
+  // Editable Layout Name draft + animated save feedback + modals
+  const initialLayoutObj =
+    state.layouts.find((l) => l.id === (activePreviewLayoutId || state.layouts[0]?.id)) ||
+    state.layouts[0];
+  const [layoutNameDraft, setLayoutNameDraft] = useState<string>(initialLayoutObj?.name || '');
+  const [showEditExistingModal, setShowEditExistingModal] = useState(false);
+  const [saveFeedback, setSaveFeedback] = useState<{ key: number; label: string } | null>(null);
+
+  // Save As modal state
+  const [showSaveAsModal, setShowSaveAsModal] = useState(false);
+  const [saveAsName, setSaveAsName] = useState('');
+  const [saveAsError, setSaveAsError] = useState<string | null>(null);
+  const [saveAsShakeKey, setSaveAsShakeKey] = useState(0);
+
+  // Set Default modal state
+  const [showSetDefaultModal, setShowSetDefaultModal] = useState(false);
+  const [pendingDefaultTypeId, setPendingDefaultTypeId] = useState<DefaultLayoutTypeId | null>(
+    null
+  );
 
   // Create New Layout panel
   const [showCreatePanel, setShowCreatePanel] = useState(false);
@@ -214,6 +242,12 @@ export const LayoutEditorStudioTab: React.FC<LayoutEditorStudioTabProps> = ({
 
   const editingLayout =
     state.layouts.find((l) => l.id === editingLayoutId) || state.layouts[0];
+
+  useEffect(() => {
+    if (editingLayout) {
+      setLayoutNameDraft(editingLayout.name);
+    }
+  }, [editingLayout?.id]);
 
   const activeTheme =
     state.themes.find((t) => t.id === state.activeThemeId) || state.themes[0];
@@ -275,25 +309,23 @@ export const LayoutEditorStudioTab: React.FC<LayoutEditorStudioTabProps> = ({
     }, 3600);
   };
 
+  const triggerSaveFeedback = (label: string) => {
+    const stamp = Date.now();
+    setSaveFeedback({ key: stamp, label });
+    window.setTimeout(() => {
+      setSaveFeedback((cur) => (cur?.key === stamp ? null : cur));
+    }, 2400);
+  };
+
   const selectLayout = (layout: KeyboardLayout) => {
     setEditingLayoutId(layout.id);
+    setLayoutNameDraft(layout.name);
     onSelectPreviewLayout(layout.id);
     const firstRow = layout.rows[0];
     setSelectedRowId(firstRow?.id || null);
     const firstKey = firstRow?.keys[0] || null;
     setSelectedKeyId(firstKey?.id || null);
     onSelectKeyForSizing?.(firstKey?.id || null);
-    setBackupFileName(sanitizeSlug(`layout_${layout.name}`, 'talgol_layout'));
-    const cat = STUDIO_LAYOUT_CATEGORIES.find(
-      (c) => c.id === resolveStudioCategoryId(layout.category, layout.subCategory)
-    );
-    if (cat) {
-      if (cat.id === 'main' || cat.id === 'custom') {
-        setBackupFolder(layout.languageTag === 'en' ? 'layout/English' : 'layout/Bengali');
-      } else {
-        setBackupFolder(cat.defaultFolder);
-      }
-    }
   };
 
   const mutateLayout = (updater: (layout: KeyboardLayout) => KeyboardLayout) => {
@@ -315,23 +347,31 @@ export const LayoutEditorStudioTab: React.FC<LayoutEditorStudioTabProps> = ({
   };
 
   // ======================== SAF Backup & Import ========================
-  const resolvedFolderPath = customFolderName.trim()
-    ? `layout/${sanitizeSlug(customFolderName, 'custom')}`
-    : backupFolder;
+  const resolvedBackupFolder =
+    activeCategoryDef.id === 'main' || activeCategoryDef.id === 'custom'
+      ? editingLayout.languageTag === 'en'
+        ? 'layout/English'
+        : 'layout/Bengali'
+      : activeCategoryDef.defaultFolder;
 
   const handleSafBackup = async () => {
-    const fileBase = sanitizeSlug(backupFileName || editingLayout.name, 'talgol_layout');
+    const resolvedName = layoutNameDraft.trim() || editingLayout.name;
+    const layoutSnapshot: KeyboardLayout = {
+      ...editingLayout,
+      name: resolvedName,
+    };
+    const fileBase = sanitizeSlug(`layout_${resolvedName}`, 'talgol_layout');
     const finalFileName = fileBase.toLowerCase().endsWith('.json') ? fileBase : `${fileBase}.json`;
     const payload = {
       type: 'talgol-layout-studio-backup',
       exportedAt: new Date().toISOString(),
-      folder: `TalGol/${resolvedFolderPath}`,
-      layout: editingLayout,
+      folder: `TalGol/${resolvedBackupFolder}`,
+      layout: layoutSnapshot,
     };
 
     const nativeSaf = requestNativeSafExport({
       fileName: finalFileName,
-      folderHint: resolvedFolderPath,
+      folderHint: resolvedBackupFolder,
       data: payload,
     });
     if (nativeSaf) {
@@ -339,7 +379,7 @@ export const LayoutEditorStudioTab: React.FC<LayoutEditorStudioTabProps> = ({
       if (res.ok) {
         showNotice('ok', `SAF ব্যাকআপ সম্পন্ন: ${res.name || finalFileName}`);
       } else if (!res.cancelled) {
-        const directRes = saveNativeBackupFile(resolvedFolderPath, finalFileName, payload);
+        const directRes = saveNativeBackupFile(resolvedBackupFolder, finalFileName, payload);
         if (directRes?.ok) {
           showNotice('ok', `সেভ হয়েছে: ${directRes.path || finalFileName}`);
         } else {
@@ -349,7 +389,6 @@ export const LayoutEditorStudioTab: React.FC<LayoutEditorStudioTabProps> = ({
       return;
     }
 
-    // Modern browser File System Access API fallback (lets user pick folder & filename)
     const winWithPicker = window as unknown as {
       showSaveFilePicker?: (opts: {
         suggestedName?: string;
@@ -371,7 +410,7 @@ export const LayoutEditorStudioTab: React.FC<LayoutEditorStudioTabProps> = ({
         const writable = await handle.createWritable();
         await writable.write(JSON.stringify(payload, null, 2));
         await writable.close();
-        showNotice('ok', `সংরক্ষিত হয়েছে: ${handle.name} (Folder: TalGol/${resolvedFolderPath})`);
+        showNotice('ok', `সংরক্ষিত হয়েছে: ${handle.name}`);
         return;
       } catch (err) {
         if ((err as Error)?.name === 'AbortError') return;
@@ -379,40 +418,29 @@ export const LayoutEditorStudioTab: React.FC<LayoutEditorStudioTabProps> = ({
     }
 
     downloadJsonFile(payload, finalFileName);
-    showNotice('ok', `ডাউনলোড হয়েছে: ${finalFileName} (TalGol/${resolvedFolderPath})`);
+    showNotice('ok', `ব্যাকআপ ডাউনলোড হয়েছে: ${finalFileName}`);
   };
 
   const applyImportedLayoutJson = (rawText: string, sourceLabel: string) => {
-    try {
-      const parsed = JSON.parse(rawText) as Record<string, unknown>;
-      const incomingLayout = (parsed.layout ?? parsed) as Partial<KeyboardLayout>;
-      if (!incomingLayout || !Array.isArray(incomingLayout.rows) || incomingLayout.rows.length === 0) {
-        if (Array.isArray(parsed.layouts) && parsed.layouts.length > 0) {
-          const list = parsed.layouts as KeyboardLayout[];
-          onUpdateState((prev) => ({
-            ...prev,
-            layouts: [...list.map((l) => ({ ...l, isBuiltIn: false })), ...prev.layouts],
-          }));
-          showNotice('ok', `${list.length}টি লেআউট ইম্পোর্ট হয়েছে (${sourceLabel})`);
-          return;
-        }
-        showNotice('err', 'ফাইলটি সঠিক TalGol লেআউট ব্যাকআপ নয়');
-        return;
-      }
-      const imported: KeyboardLayout = {
-        ...(incomingLayout as KeyboardLayout),
-        id: `layout-imp-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-        name: `${incomingLayout.name || 'Imported Layout'}`,
-        isBuiltIn: false,
-      };
-      onUpdateState((prev) => ({
-        ...prev,
-        layouts: [...prev.layouts, imported],
-      }));
-      selectLayout(imported);
-      showNotice('ok', `ইম্পোর্ট সম্পন্ন: "${imported.name}"`);
-    } catch {
-      showNotice('err', 'JSON ফাইল পড়া যায়নি');
+    const result = parseImportedLayoutsJson(rawText);
+    if (!result.ok) {
+      showNotice('err', result.error);
+      return;
+    }
+    const importedList = result.imported;
+    onUpdateState((prev) => ({
+      ...prev,
+      layouts: [...prev.layouts, ...importedList],
+    }));
+    const target = importedList[0];
+    if (target) {
+      selectLayout(target);
+      setLayoutNameDraft(target.name);
+    }
+    if (importedList.length > 1) {
+      showNotice('ok', `${importedList.length}টি লেআউট Existing list-এ যুক্ত হয়েছে (${sourceLabel})`);
+    } else if (target) {
+      showNotice('ok', `ইম্পোর্ট সম্পন্ন: "${target.name}" Existing layouts-এ যুক্ত হয়েছে`);
     }
   };
 
@@ -430,22 +458,67 @@ export const LayoutEditorStudioTab: React.FC<LayoutEditorStudioTabProps> = ({
     importFileRef.current?.click();
   };
 
-  const handleSetDefaultForCategory = () => {
-    const slot = activeCategoryDef.defaultSlot;
+  const handleSaveOverwrite = () => {
+    const finalName = layoutNameDraft.trim() || editingLayout.name;
+    setLayoutNameDraft(finalName);
+    onUpdateState((prev) => ({
+      ...prev,
+      layouts: overwriteExistingLayout(prev.layouts, editingLayout.id, finalName),
+    }));
+    triggerSaveFeedback(`Saved "${finalName}"`);
+    showNotice('ok', `"${finalName}" লেআউট overwrite হয়ে সংরক্ষিত হয়েছে`);
+  };
+
+  const handleOpenSaveAsModal = () => {
+    setSaveAsName('');
+    setSaveAsError(null);
+    setShowSaveAsModal(true);
+  };
+
+  const handleConfirmSaveAs = () => {
+    const validation = validateUniqueLayoutName(saveAsName, state.layouts);
+    if (!validation.ok) {
+      setSaveAsError(validation.error);
+      setSaveAsShakeKey((k) => k + 1);
+      return;
+    }
+    const { created } = createSaveAsLayout(state.layouts, editingLayout, validation.name);
+    onUpdateState((prev) => ({
+      ...prev,
+      layouts: [...prev.layouts, created],
+    }));
+    selectLayout(created);
+    setShowSaveAsModal(false);
+    setSaveAsError(null);
+    triggerSaveFeedback(`Saved as "${created.name}"`);
+    showNotice('ok', `নতুন লেআউট "${created.name}" সংরক্ষিত হয়েছে`);
+  };
+
+  const handleOpenSetDefaultModal = () => {
+    setPendingDefaultTypeId(null);
+    setShowSetDefaultModal(true);
+  };
+
+  const handleConfirmSetDefault = () => {
+    if (!pendingDefaultTypeId) return;
+    const { nextDefaults, option } = applyDefaultLayoutAssignment(
+      state.settings.defaultLayouts,
+      editingLayout.id,
+      pendingDefaultTypeId
+    );
     onUpdateState((prev) => ({
       ...prev,
       settings: {
         ...prev.settings,
-        defaultLayouts: {
-          ...prev.settings.defaultLayouts,
-          [slot]: editingLayout.id,
-        },
+        defaultLayouts: nextDefaults,
       },
     }));
     onSelectPreviewLayout(editingLayout.id);
+    setShowSetDefaultModal(false);
+    triggerSaveFeedback(`Default: ${option.label}`);
     showNotice(
       'ok',
-      `"${editingLayout.name}" কে ${activeCategoryDef.label} ক্যাটাগরির ডিফল্ট হিসেবে সেট করা হয়েছে`
+      `"${layoutNameDraft.trim() || editingLayout.name}" কে ${option.label}-এর ডিফল্ট লেআউট হিসেবে সেট করা হয়েছে`
     );
   };
 
@@ -1056,9 +1129,11 @@ export const LayoutEditorStudioTab: React.FC<LayoutEditorStudioTabProps> = ({
     [activeTheme.keyShape, activeTheme.keyStyle, activeTheme.accentColor]
   );
 
-  // Determine whether layout is currently set as default for its category
-  const isCurrentDefault =
-    state.settings.defaultLayouts[activeCategoryDef.defaultSlot] === editingLayout.id;
+  // Assigned default layout types for the active layout
+  const assignedDefaultTypes = useMemo(
+    () => getAssignedDefaultTypeIdsForLayout(state.settings.defaultLayouts, editingLayout.id),
+    [state.settings.defaultLayouts, editingLayout.id]
+  );
 
   const afterCharRules: KeyAfterCharRule[] = activeBehavior.afterCharRules ?? [];
   const beforeNextCharRules: KeyBeforeNextCharRule[] = activeBehavior.beforeNextCharRules ?? [];
@@ -1140,120 +1215,79 @@ export const LayoutEditorStudioTab: React.FC<LayoutEditorStudioTabProps> = ({
         </div>
       )}
 
-      {/* 1. TOP BAR: Android SAF Backup & Import + Folder/Filename Customizer */}
-      <div className={`${GLASS_CARD} p-2.5 sm:p-3 space-y-2.5 bg-gradient-to-r from-sky-50/90 via-blue-50/75 to-indigo-50/80 border-sky-200`}>
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-          <div>
-            <span className="text-[10px] font-extrabold uppercase tracking-wider text-sky-700 bg-sky-100/80 border border-sky-200 px-2 py-0.5 rounded-lg inline-block mb-0.5">
-              Layout Editor Studio
-            </span>
-            <h2 className="text-base sm:text-lg font-extrabold bg-gradient-to-r from-slate-900 via-blue-900 to-indigo-800 bg-clip-text text-transparent tracking-tight">
-              Liquid Glass Keyboard Architect
-            </h2>
-          </div>
-          <div className="flex flex-wrap items-center gap-1.5">
-            <button type="button" onClick={handleSafBackup} className={GLOSS_BTN_BLUE}>
-              <Download className="w-4 h-4" />
-              Backup
-            </button>
-            <button type="button" onClick={handleSafImport} className={GLOSS_BTN_EMERALD}>
-              <Upload className="w-4 h-4" />
-              Import
-            </button>
-          </div>
+      {/* 1. HERO IMAGE BANNER + CREATE / IMPORT / BACKUP ACTION BAR */}
+      <div className={`${GLASS_CARD} p-2.5 sm:p-3 space-y-2.5 bg-gradient-to-b from-slate-900/5 via-sky-50/85 to-indigo-50/90 border-sky-200 overflow-hidden`}>
+        <div className="relative rounded-2xl overflow-hidden border border-indigo-300/60 shadow-[0_10px_28px_rgba(30,58,138,0.22)]">
+          <img
+            src="/assets/aistudio/file_0000000001bc820bbe51a7fc1f963c8a_3c9b9ada.png"
+            alt="TalGol Layout Editor Studio"
+            referrerPolicy="no-referrer"
+            className="w-full aspect-[3/2] object-cover block"
+          />
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-          <label className="block">
-            <span className="text-[11px] font-semibold text-slate-700 flex items-center gap-1 mb-0.5">
-              <FolderOpen className="w-3.5 h-3.5 text-sky-600" />
-              Storage Folder
-            </span>
-            <select
-              value={backupFolder}
-              onChange={(e) => setBackupFolder(e.target.value)}
-              className={studioInput('sky')}
-            >
-              <option value="layout/Bengali">TalGol/layout/Bengali</option>
-              <option value="layout/English">TalGol/layout/English</option>
-              <option value="layout/Numpad">TalGol/layout/Numpad</option>
-              <option value="layout/Numpad2">TalGol/layout/Numpad2</option>
-              <option value="layout/Symble">TalGol/layout/Symble</option>
-              <option value="layout/Symble2">TalGol/layout/Symble2</option>
-              <option value="layout/Edit">TalGol/layout/Edit</option>
-              <option value="layout/Edit2">TalGol/layout/Edit2</option>
-              <option value="layout/Calculator">TalGol/layout/Calculator</option>
-              <option value="layout/Phone">TalGol/layout/Phone</option>
-              <option value="layout/Macro">TalGol/layout/Macro</option>
-              <option value="layout/Layout Switcher">TalGol/layout/Layout Switcher</option>
-            </select>
-          </label>
-
-          <label className="block">
-            <span className="text-[11px] font-semibold text-slate-700 block mb-0.5">
-              Custom Subfolder (Optional)
-            </span>
-            <input
-              type="text"
-              value={customFolderName}
-              onChange={(e) => setCustomFolderName(e.target.value)}
-              placeholder="e.g. my_themes"
-              className={studioInput('emerald')}
-            />
-          </label>
-
-          <label className="block">
-            <span className="text-[11px] font-semibold text-slate-700 block mb-0.5">
-              Backup Filename (.json)
-            </span>
-            <input
-              type="text"
-              value={backupFileName}
-              onChange={(e) => setBackupFileName(e.target.value)}
-              placeholder="talgol_layout_backup"
-              className={`${studioInput('violet')} font-mono-tabular`}
-            />
-          </label>
-        </div>
-      </div>
-
-      {/* 2. EDIT EXISTING / CREATE NEW + NAME + LANGUAGE + HORIZONTAL CATEGORY + FONT + TYPE */}
-      <div className={`${GLASS_CARD} p-2.5 sm:p-3 space-y-2.5 bg-emerald-50/45 border-emerald-200`}>
-        {/* Edit Existing vs Create New */}
-        <div className="flex flex-col sm:flex-row gap-2 sm:items-end justify-between">
-          <label className="flex-1 block">
-            <span className="text-[11px] font-bold text-slate-700 block mb-0.5">
-              Edit Existing Layout ({state.layouts.length})
-            </span>
-            <select
-              value={editingLayout.id}
-              onChange={(e) => {
-                const found = state.layouts.find((l) => l.id === e.target.value);
-                if (found) selectLayout(found);
-              }}
-              className={`${studioInput('indigo')} font-semibold`}
-            >
-              {state.layouts.map((l) => (
-                <option key={l.id} value={l.id}>
-                  {l.name} ({l.languageTag === 'bn' ? 'বাংলা' : 'English'} · {resolveStudioCategoryId(l.category, l.subCategory)})
-                </option>
-              ))}
-            </select>
-          </label>
-
+        <div className="grid grid-cols-3 gap-2">
           <button
             type="button"
             onClick={() => setShowCreatePanel((v) => !v)}
-            className={showCreatePanel ? GLOSS_BTN_ROSE : GLOSS_BTN_AMBER}
+            className={`min-h-[44px] px-3 py-2 rounded-2xl font-bold text-xs sm:text-sm inline-flex items-center justify-center gap-1.5 transition-all whitespace-nowrap ${
+              showCreatePanel
+                ? 'bg-gradient-to-b from-rose-400 via-rose-500 to-rose-700 text-white border border-rose-300/80 shadow-[0_4px_0_#9f1239,0_8px_16px_rgba(225,29,72,0.26)] active:translate-y-[2px] active:shadow-[0_2px_0_#9f1239]'
+                : 'bg-gradient-to-b from-amber-300 via-amber-400 to-amber-500 text-slate-950 border border-amber-200/90 shadow-[0_4px_0_#b45309,0_8px_16px_rgba(217,119,6,0.24)] hover:brightness-105 active:translate-y-[2px] active:shadow-[0_2px_0_#b45309]'
+            }`}
           >
-            {showCreatePanel ? <X className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
-            {showCreatePanel ? 'Close New' : 'Create New Layout'}
+            {showCreatePanel ? <X className="w-4 h-4 shrink-0" /> : <Plus className="w-4 h-4 shrink-0" />}
+            <span>Create</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleSafImport}
+            className="min-h-[44px] px-3 py-2 rounded-2xl font-bold text-xs sm:text-sm text-white inline-flex items-center justify-center gap-1.5 bg-gradient-to-b from-emerald-400 via-emerald-500 to-emerald-700 border border-emerald-300/80 shadow-[0_4px_0_#065f46,0_8px_16px_rgba(5,150,105,0.26)] hover:brightness-105 active:translate-y-[2px] active:shadow-[0_2px_0_#065f46] transition-all whitespace-nowrap"
+          >
+            <Upload className="w-4 h-4 shrink-0" />
+            <span>Import</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleSafBackup}
+            className="min-h-[44px] px-3 py-2 rounded-2xl font-bold text-xs sm:text-sm text-white inline-flex items-center justify-center gap-1.5 bg-gradient-to-b from-sky-400 via-blue-500 to-blue-700 border border-blue-300/80 shadow-[0_4px_0_#1e40af,0_8px_16px_rgba(37,99,235,0.26)] hover:brightness-105 active:translate-y-[2px] active:shadow-[0_2px_0_#1e40af] transition-all whitespace-nowrap"
+          >
+            <Download className="w-4 h-4 shrink-0" />
+            <span>Backup</span>
+          </button>
+        </div>
+      </div>
+
+      {/* 2. EDIT EXISTING LAYOUT BUTTON + LAYOUT NAME + LANGUAGE + HORIZONTAL CATEGORY + FONT + TYPE */}
+      <div className={`${GLASS_CARD} p-2.5 sm:p-3 space-y-2.5 bg-emerald-50/45 border-emerald-200`}>
+        {/* Animated Stylish Edit Existing Layout Button */}
+        <div className="flex flex-col sm:flex-row gap-2 sm:items-center justify-between">
+          <button
+            type="button"
+            onClick={() => setShowEditExistingModal(true)}
+            className="group relative overflow-hidden w-full sm:w-auto flex-1 min-h-[46px] px-4 py-2 rounded-2xl bg-gradient-to-r from-indigo-600 via-violet-600 to-fuchsia-600 text-white font-extrabold text-xs sm:text-sm inline-flex items-center justify-between gap-3 border border-indigo-300/75 shadow-[0_5px_0_#4338ca,0_10px_22px_rgba(99,102,241,0.32)] hover:brightness-110 active:translate-y-[2px] active:shadow-[0_2px_0_#4338ca] transition-all"
+          >
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-y-0 left-0 w-1/3 bg-gradient-to-r from-transparent via-white/30 to-transparent animate-talgol-studio-sheen"
+            />
+            <span className="relative z-10 inline-flex items-center gap-2 whitespace-nowrap">
+              <Layers className="w-4 h-4 shrink-0 text-amber-300" />
+              <span>Edit Existing Layout</span>
+            </span>
+            <span className="relative z-10 inline-flex items-center gap-1.5 text-[11px] font-semibold text-indigo-100 truncate max-w-[52%]">
+              <span className="truncate">{editingLayout.name}</span>
+              <span className="tabular-nums opacity-85">({state.layouts.length})</span>
+              <ChevronDown className="w-4 h-4 shrink-0 group-hover:translate-y-0.5 transition-transform" />
+            </span>
           </button>
         </div>
 
         {/* Create New Layout Inline Drawer */}
         {showCreatePanel && (
-          <div className={`${GLASS_SUBCARD} p-2.5 space-y-2 border-amber-300/80 bg-amber-50/40`}>
+          <div className={`${GLASS_SUBCARD} p-2.5 space-y-2 border-amber-300/80 bg-amber-50/40 animate-talgol-studio-confirm-rise`}>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
               <input
                 type="text"
@@ -1291,16 +1325,17 @@ export const LayoutEditorStudioTab: React.FC<LayoutEditorStudioTabProps> = ({
           </div>
         )}
 
-        {/* Name & Language Selection */}
+        {/* Layout Name & Language Selection */}
         <div className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-end">
           <label className="sm:col-span-7 block">
             <span className="text-[11px] font-bold text-slate-700 block mb-0.5">
-              Name
+              Layout Name
             </span>
             <input
               type="text"
-              value={editingLayout.name}
-              onChange={(e) => mutateLayout((l) => ({ ...l, name: e.target.value }))}
+              value={layoutNameDraft}
+              onChange={(e) => setLayoutNameDraft(e.target.value)}
+              placeholder="Enter layout name"
               className={`${studioInput('rose')} font-semibold`}
             />
           </label>
@@ -1330,7 +1365,7 @@ export const LayoutEditorStudioTab: React.FC<LayoutEditorStudioTabProps> = ({
           </div>
         </div>
 
-        {/* Layout Category (Horizontally Scrollable 9 Categories) */}
+        {/* Layout Category (Horizontally Scrollable Categories) */}
         <div>
           <span className="text-[11px] font-bold text-slate-700 block mb-1">
             Layout Category
@@ -1348,7 +1383,6 @@ export const LayoutEditorStudioTab: React.FC<LayoutEditorStudioTabProps> = ({
                       category: cat.category,
                       subCategory: cat.subCategory,
                     }));
-                    setBackupFolder(cat.defaultFolder);
                   }}
                   className={`shrink-0 whitespace-nowrap min-h-[38px] px-3.5 py-1.5 rounded-2xl text-xs font-bold transition-all ${
                     selected
@@ -3439,30 +3473,295 @@ export const LayoutEditorStudioTab: React.FC<LayoutEditorStudioTabProps> = ({
         </div>
       )}
 
-      {/* 5. BOTTOM FOOTER: Backup, Import & Set Default Button */}
-      <div className={`${GLASS_CARD} p-2.5 sm:p-3 flex flex-wrap items-center justify-between gap-2 bg-amber-50/45 border-amber-200`}>
-        <div className="flex flex-wrap items-center gap-1.5">
-          <button type="button" onClick={handleSafBackup} className={GLOSS_BTN_BLUE}>
-            <Save className="w-4 h-4" />
-            Backup
+      {/* 5. BOTTOM 3D ACTION BAR: Save, Save as & Set Default */}
+      <div className={`${GLASS_CARD} p-3 sm:p-4 space-y-3 bg-gradient-to-r from-slate-50/90 via-indigo-50/75 to-amber-50/80 border-indigo-200/90 mb-20 lg:mb-16`}>
+        {saveFeedback && (
+          <div
+            key={saveFeedback.key}
+            role="status"
+            className="animate-talgol-studio-save-pop rounded-2xl px-4 py-2.5 bg-gradient-to-r from-emerald-500 via-teal-500 to-cyan-500 text-white shadow-[0_8px_22px_rgba(16,185,129,0.34)] flex items-center justify-center gap-2 text-xs sm:text-sm font-extrabold"
+          >
+            <CheckCircle2 className="w-5 h-5 shrink-0 animate-bounce" />
+            <span>{saveFeedback.label}</span>
+          </div>
+        )}
+
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+          {/* Save (Overwrite) 3D Button */}
+          <button
+            type="button"
+            onClick={handleSaveOverwrite}
+            className={`min-h-[48px] px-4 py-2.5 rounded-2xl font-extrabold text-sm text-white inline-flex items-center justify-center gap-2 border border-emerald-200/80 transition-all whitespace-nowrap ${
+              saveFeedback
+                ? 'bg-gradient-to-b from-emerald-300 via-emerald-500 to-teal-700 shadow-[0_5px_0_#065f46,0_12px_24px_rgba(16,185,129,0.42)] scale-[1.02]'
+                : 'bg-gradient-to-b from-emerald-400 via-emerald-500 to-emerald-700 shadow-[0_5px_0_#065f46,0_10px_20px_rgba(5,150,105,0.3)] hover:brightness-105'
+            } active:translate-y-[3px] active:shadow-[0_2px_0_#065f46]`}
+          >
+            {saveFeedback ? <Check className="w-4 h-4 shrink-0" /> : <Save className="w-4 h-4 shrink-0" />}
+            <span>Save</span>
           </button>
-          <button type="button" onClick={handleSafImport} className={GLOSS_BTN_GLASS}>
-            <Upload className="w-4 h-4 text-emerald-600" />
-            Import
+
+          {/* Save as 3D Button */}
+          <button
+            type="button"
+            onClick={handleOpenSaveAsModal}
+            className="min-h-[48px] px-4 py-2.5 rounded-2xl font-extrabold text-sm text-white inline-flex items-center justify-center gap-2 bg-gradient-to-b from-sky-400 via-blue-500 to-indigo-700 border border-sky-200/80 shadow-[0_5px_0_#1e3a8a,0_10px_20px_rgba(37,99,235,0.3)] hover:brightness-105 active:translate-y-[3px] active:shadow-[0_2px_0_#1e3a8a] transition-all whitespace-nowrap"
+          >
+            <CopyPlus className="w-4 h-4 shrink-0" />
+            <span>Save as</span>
+          </button>
+
+          {/* Set Default 3D Button */}
+          <button
+            type="button"
+            onClick={handleOpenSetDefaultModal}
+            className="min-h-[48px] px-4 py-2.5 rounded-2xl font-extrabold text-sm text-slate-950 inline-flex items-center justify-center gap-2 bg-gradient-to-b from-amber-300 via-amber-400 to-orange-500 border border-amber-200/90 shadow-[0_5px_0_#9a3412,0_10px_20px_rgba(234,88,12,0.28)] hover:brightness-105 active:translate-y-[3px] active:shadow-[0_2px_0_#9a3412] transition-all whitespace-nowrap"
+          >
+            <Star className="w-4 h-4 shrink-0 fill-amber-700 text-amber-800" />
+            <span>Set Default</span>
+            {assignedDefaultTypes.length > 0 && (
+              <span className="text-[11px] font-bold text-amber-950/80">
+                ({assignedDefaultTypes.map((t) => t.label).slice(0, 1).join('')})
+              </span>
+            )}
           </button>
         </div>
-
-        <button
-          type="button"
-          onClick={handleSetDefaultForCategory}
-          className={isCurrentDefault ? GLOSS_BTN_EMERALD : GLOSS_BTN_AMBER}
-        >
-          <Star className="w-4 h-4" />
-          {isCurrentDefault
-            ? `Default for ${activeCategoryDef.label} ✓`
-            : `Set Default (${activeCategoryDef.label})`}
-        </button>
       </div>
+
+      {/* EDIT EXISTING LAYOUT MODAL PICKER */}
+      {showEditExistingModal && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Edit Existing Layout"
+          className="fixed inset-0 z-50 bg-slate-950/50 backdrop-blur-sm flex items-center justify-center p-4"
+        >
+          <div className={`${GLASS_CARD} max-w-lg w-full p-5 space-y-3.5 animate-talgol-studio-confirm-rise`}>
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-base sm:text-lg font-extrabold text-slate-900 flex items-center gap-2">
+                <Layers className="w-5 h-5 text-indigo-600" />
+                <span>Edit Existing Layout</span>
+              </h3>
+              <button
+                type="button"
+                aria-label="Close layout list"
+                onClick={() => setShowEditExistingModal(false)}
+                className="min-w-[40px] min-h-[40px] rounded-xl bg-white/90 border border-slate-200 flex items-center justify-center text-slate-700 hover:bg-slate-100"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="max-h-[58vh] overflow-y-auto space-y-2 pr-1">
+              {state.layouts.map((l) => {
+                const isSelected = l.id === editingLayout.id;
+                const catId = resolveStudioCategoryId(l.category, l.subCategory);
+                return (
+                  <button
+                    key={l.id}
+                    type="button"
+                    onClick={() => {
+                      selectLayout(l);
+                      setShowEditExistingModal(false);
+                    }}
+                    className={`w-full text-left px-3.5 py-2.5 rounded-2xl border transition-all flex items-center justify-between gap-3 ${
+                      isSelected
+                        ? 'bg-gradient-to-r from-indigo-600 to-violet-600 text-white border-indigo-400 shadow-md'
+                        : 'bg-white/90 hover:bg-indigo-50/90 text-slate-900 border-slate-200'
+                    }`}
+                  >
+                    <div className="min-w-0">
+                      <div className="text-sm font-bold truncate">{l.name}</div>
+                      <div
+                        className={`text-xs truncate ${
+                          isSelected ? 'text-indigo-100' : 'text-slate-500'
+                        }`}
+                      >
+                        {l.languageTag === 'bn' ? 'বাংলা' : 'English'} · {catId}
+                      </div>
+                    </div>
+                    {isSelected && <CheckCircle2 className="w-5 h-5 shrink-0 text-amber-300" />}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* SAVE AS MODAL POPUP */}
+      {showSaveAsModal && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Save as"
+          className="fixed inset-0 z-50 bg-slate-950/50 backdrop-blur-sm flex items-center justify-center p-4"
+        >
+          <div
+            key={saveAsShakeKey}
+            className={`${GLASS_CARD} max-w-md w-full p-5 sm:p-6 space-y-4 ${
+              saveAsError ? 'animate-talgol-studio-shake' : 'animate-talgol-studio-confirm-rise'
+            }`}
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="text-base sm:text-lg font-extrabold text-slate-900 flex items-center gap-2">
+                <CopyPlus className="w-5 h-5 text-blue-600" />
+                <span>Save as</span>
+              </h3>
+              <button
+                type="button"
+                aria-label="Close Save as"
+                onClick={() => {
+                  setShowSaveAsModal(false);
+                  setSaveAsError(null);
+                }}
+                className="min-w-[40px] min-h-[40px] rounded-xl bg-white/90 border border-slate-200 flex items-center justify-center text-slate-700 hover:bg-slate-100"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <label className="block space-y-1.5">
+              <span className="text-xs font-bold text-slate-800 block">Layout Name</span>
+              <input
+                type="text"
+                autoFocus
+                value={saveAsName}
+                onChange={(e) => {
+                  setSaveAsName(e.target.value);
+                  if (saveAsError) setSaveAsError(null);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    handleConfirmSaveAs();
+                  }
+                }}
+                placeholder="Enter unique layout name..."
+                className={`${studioInput(saveAsError ? 'rose' : 'sky')} font-semibold`}
+              />
+            </label>
+
+            {saveAsError && (
+              <div
+                role="alert"
+                className="rounded-xl px-3.5 py-2.5 bg-rose-50 border border-rose-300 text-rose-800 text-xs sm:text-sm font-bold flex items-center gap-2"
+              >
+                <AlertTriangle className="w-4 h-4 shrink-0 text-rose-600" />
+                <span>{saveAsError}</span>
+              </div>
+            )}
+
+            <div className="flex items-center justify-end gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => {
+                  setShowSaveAsModal(false);
+                  setSaveAsError(null);
+                }}
+                className="min-h-[42px] px-4 py-2 rounded-2xl font-bold text-xs sm:text-sm text-slate-700 bg-slate-100 hover:bg-slate-200 border border-slate-300 transition-colors"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmSaveAs}
+                className="min-h-[42px] px-5 py-2 rounded-2xl font-extrabold text-xs sm:text-sm text-white bg-gradient-to-b from-blue-400 via-blue-500 to-indigo-700 border border-blue-300/80 shadow-[0_4px_0_#1e3a8a,0_8px_16px_rgba(37,99,235,0.28)] hover:brightness-105 active:translate-y-[2px] active:shadow-[0_2px_0_#1e3a8a] transition-all"
+              >
+                Confirm
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* SET DEFAULT MODAL: "Select layout type and set default" */}
+      {showSetDefaultModal && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Select layout type and set default"
+          className="fixed inset-0 z-50 bg-slate-950/55 backdrop-blur-sm flex items-center justify-center p-4"
+        >
+          <div className={`${GLASS_CARD} max-w-lg w-full p-5 sm:p-6 space-y-4 animate-talgol-studio-confirm-rise`}>
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-base sm:text-lg font-extrabold text-slate-900 flex items-center gap-2">
+                <Wand2 className="w-5 h-5 text-amber-600 shrink-0" />
+                <span>Select layout type and set default</span>
+              </h3>
+              <button
+                type="button"
+                aria-label="Close Set Default"
+                onClick={() => setShowSetDefaultModal(false)}
+                className="min-w-[40px] min-h-[40px] rounded-xl bg-white/90 border border-slate-200 flex items-center justify-center text-slate-700 hover:bg-slate-100"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-[54vh] overflow-y-auto pr-1">
+              {DEFAULT_LAYOUT_TYPE_OPTIONS.map((opt) => {
+                const selected = pendingDefaultTypeId === opt.id;
+                const alreadyAssigned =
+                  state.settings.defaultLayouts[opt.slotKey] === editingLayout.id ||
+                  (opt.syncSlotKey
+                    ? state.settings.defaultLayouts[opt.syncSlotKey] === editingLayout.id
+                    : false);
+                return (
+                  <button
+                    key={opt.id}
+                    type="button"
+                    aria-pressed={selected}
+                    onClick={() => setPendingDefaultTypeId(opt.id)}
+                    className={`w-full text-left px-3.5 py-2.5 rounded-2xl border font-bold text-xs sm:text-sm transition-all flex items-center justify-between gap-2 ${
+                      selected
+                        ? `bg-gradient-to-r ${opt.accentGradient} text-white border-white/80 shadow-[0_6px_16px_rgba(30,41,59,0.22)] scale-[1.01]`
+                        : 'bg-white/92 hover:bg-sky-50/90 text-slate-800 border-slate-200/90'
+                    }`}
+                  >
+                    <span className="inline-flex items-center gap-2 truncate">
+                      <span
+                        aria-hidden="true"
+                        className={selected ? 'text-amber-200' : 'text-indigo-500'}
+                      >
+                        ◆
+                      </span>
+                      <span className="truncate">{opt.label}</span>
+                    </span>
+                    {selected ? (
+                      <CheckCircle2 className="w-4 h-4 shrink-0 text-white" />
+                    ) : alreadyAssigned ? (
+                      <span className="text-[10px] font-bold text-emerald-700">Active</span>
+                    ) : null}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="flex items-center justify-between gap-2 pt-1 min-h-[48px]">
+              <button
+                type="button"
+                onClick={() => setShowSetDefaultModal(false)}
+                className="min-h-[42px] px-4 py-2 rounded-2xl font-bold text-xs sm:text-sm text-slate-700 bg-slate-100 hover:bg-slate-200 border border-slate-300 transition-colors"
+              >
+                Cancel
+              </button>
+
+              {pendingDefaultTypeId && (
+                <button
+                  key={pendingDefaultTypeId}
+                  type="button"
+                  onClick={handleConfirmSetDefault}
+                  className="animate-talgol-studio-confirm-rise min-h-[44px] px-6 py-2 rounded-2xl font-extrabold text-sm text-white bg-gradient-to-b from-emerald-400 via-emerald-500 to-teal-700 border border-emerald-200/85 shadow-[0_5px_0_#065f46,0_10px_22px_rgba(16,185,129,0.34)] hover:brightness-105 active:translate-y-[2px] active:shadow-[0_2px_0_#065f46] transition-transform inline-flex items-center gap-2"
+                >
+                  <Check className="w-4 h-4 shrink-0" />
+                  <span>Confirm</span>
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* ADD KEY MODAL POPUP: Character Key vs Function Key */}
       {showAddKeyModal && (
@@ -3504,38 +3803,42 @@ export const LayoutEditorStudioTab: React.FC<LayoutEditorStudioTabProps> = ({
       )}
 
       {/* FLOATING KEY SELECTOR: Previous Key & Next Key */}
-      {!showAddKeyModal && flatKeys.length > 0 && (
-        <div className="fixed bottom-20 lg:bottom-5 left-3 right-3 sm:left-1/2 sm:right-auto sm:-translate-x-1/2 lg:left-6 lg:translate-x-0 z-30 pointer-events-none flex justify-center lg:justify-start">
-          <div className="pointer-events-auto inline-flex items-center gap-1.5 sm:gap-2 px-2.5 py-2 rounded-2xl bg-white/95 backdrop-blur-xl border-2 border-indigo-300/90 shadow-[0_10px_28px_rgba(30,41,59,0.2)]">
-            <button
-              type="button"
-              onClick={() => handleStepKey(-1)}
-              className="min-h-[40px] px-3 py-1.5 rounded-xl bg-gradient-to-b from-indigo-500 to-indigo-700 text-white text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 shadow-sm hover:brightness-105 active:scale-[0.97] transition-all"
-            >
-              <ArrowLeft className="w-4 h-4 shrink-0" />
-              <span>Previous Key</span>
-            </button>
+      {!showAddKeyModal &&
+        !showEditExistingModal &&
+        !showSaveAsModal &&
+        !showSetDefaultModal &&
+        flatKeys.length > 0 && (
+          <div className="fixed bottom-20 lg:bottom-5 left-3 right-3 sm:left-1/2 sm:right-auto sm:-translate-x-1/2 lg:left-6 lg:translate-x-0 z-30 pointer-events-none flex justify-center lg:justify-start">
+            <div className="pointer-events-auto inline-flex items-center gap-1.5 sm:gap-2 px-2.5 py-2 rounded-2xl bg-white/95 backdrop-blur-xl border-2 border-indigo-300/90 shadow-[0_10px_28px_rgba(30,41,59,0.2)]">
+              <button
+                type="button"
+                onClick={() => handleStepKey(-1)}
+                className="min-h-[40px] px-3 py-1.5 rounded-xl bg-gradient-to-b from-indigo-500 to-indigo-700 text-white text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 shadow-sm hover:brightness-105 active:scale-[0.97] transition-all"
+              >
+                <ArrowLeft className="w-4 h-4 shrink-0" />
+                <span>Previous Key</span>
+              </button>
 
-            <div className="px-2.5 py-1 rounded-xl bg-slate-100 border border-slate-200 text-center min-w-[74px]">
-              <div className="text-xs font-extrabold text-slate-900 truncate max-w-[90px]">
-                {selectedKey?.label || selectedKey?.singlePress || 'Key'}
+              <div className="px-2.5 py-1 rounded-xl bg-slate-100 border border-slate-200 text-center min-w-[74px]">
+                <div className="text-xs font-extrabold text-slate-900 truncate max-w-[90px]">
+                  {selectedKey?.label || selectedKey?.singlePress || 'Key'}
+                </div>
+                <div className="text-[10px] font-semibold text-slate-500 font-mono-tabular">
+                  {currentFlatKeyIndex + 1}/{flatKeys.length}
+                </div>
               </div>
-              <div className="text-[10px] font-semibold text-slate-500 font-mono-tabular">
-                {currentFlatKeyIndex + 1}/{flatKeys.length}
-              </div>
+
+              <button
+                type="button"
+                onClick={() => handleStepKey(1)}
+                className="min-h-[40px] px-3 py-1.5 rounded-xl bg-gradient-to-b from-sky-500 to-blue-700 text-white text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 shadow-sm hover:brightness-105 active:scale-[0.97] transition-all"
+              >
+                <span>Next Key</span>
+                <ArrowRight className="w-4 h-4 shrink-0" />
+              </button>
             </div>
-
-            <button
-              type="button"
-              onClick={() => handleStepKey(1)}
-              className="min-h-[40px] px-3 py-1.5 rounded-xl bg-gradient-to-b from-sky-500 to-blue-700 text-white text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 shadow-sm hover:brightness-105 active:scale-[0.97] transition-all"
-            >
-              <span>Next Key</span>
-              <ArrowRight className="w-4 h-4 shrink-0" />
-            </button>
           </div>
-        </div>
-      )}
+        )}
     </div>
   );
 };
