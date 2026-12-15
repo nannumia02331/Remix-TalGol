@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   ArrowDown,
@@ -26,7 +26,6 @@ import {
   Trash2,
   Type,
   Upload,
-  Wand2,
   X,
 } from 'lucide-react';
 import {
@@ -73,12 +72,14 @@ import {
 } from '../../utils/keyXmlParser';
 import {
   applyDefaultLayoutAssignment,
+  applyLayoutTypeToLayout,
   createSaveAsLayout,
   DEFAULT_LAYOUT_TYPE_OPTIONS,
-  DefaultLayoutTypeId,
+  deleteExistingLayout,
+  formatSetDefaultMessage,
   getAssignedDefaultTypeIdsForLayout,
-  overwriteExistingLayout,
   parseImportedLayoutsJson,
+  resolveLayoutTypeOption,
   validateUniqueLayoutName,
 } from '../../utils/layoutStudioLogic';
 import { downloadJsonFile, fileToDataUrl } from '../../utils/storage';
@@ -188,12 +189,8 @@ export const LayoutEditorStudioTab: React.FC<LayoutEditorStudioTabProps> = ({
 
   const [notice, setNotice] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
-  // Editable Layout Name draft + animated save feedback + modals
-  const initialLayoutObj =
-    state.layouts.find((l) => l.id === (activePreviewLayoutId || state.layouts[0]?.id)) ||
-    state.layouts[0];
-  const [layoutNameDraft, setLayoutNameDraft] = useState<string>(initialLayoutObj?.name || '');
   const [showEditExistingModal, setShowEditExistingModal] = useState(false);
+  const [pendingDeleteLayout, setPendingDeleteLayout] = useState<KeyboardLayout | null>(null);
   const [saveFeedback, setSaveFeedback] = useState<{ key: number; label: string } | null>(null);
 
   // Save As modal state
@@ -202,17 +199,14 @@ export const LayoutEditorStudioTab: React.FC<LayoutEditorStudioTabProps> = ({
   const [saveAsError, setSaveAsError] = useState<string | null>(null);
   const [saveAsShakeKey, setSaveAsShakeKey] = useState(0);
 
-  // Set Default modal state
+  // Set Default cartoon confirmation modal state
   const [showSetDefaultModal, setShowSetDefaultModal] = useState(false);
-  const [pendingDefaultTypeId, setPendingDefaultTypeId] = useState<DefaultLayoutTypeId | null>(
-    null
-  );
 
-  // Create New Layout panel
-  const [showCreatePanel, setShowCreatePanel] = useState(false);
+  // Create New Layout cartoon modal state
+  const [showCreateModal, setShowCreateModal] = useState(false);
   const [newName, setNewName] = useState('');
   const [newLang, setNewLang] = useState<'bn' | 'en'>('bn');
-  const [newCategoryId, setNewCategoryId] = useState<StudioCategoryDef['id']>('custom');
+  const [newCategoryId, setNewCategoryId] = useState<StudioCategoryDef['id']>('bengali');
 
   // Add Key Modal (Character Key vs Function Key)
   const [showAddKeyModal, setShowAddKeyModal] = useState(false);
@@ -243,19 +237,23 @@ export const LayoutEditorStudioTab: React.FC<LayoutEditorStudioTabProps> = ({
   const editingLayout =
     state.layouts.find((l) => l.id === editingLayoutId) || state.layouts[0];
 
-  useEffect(() => {
-    if (editingLayout) {
-      setLayoutNameDraft(editingLayout.name);
-    }
-  }, [editingLayout?.id]);
-
   const activeTheme =
     state.themes.find((t) => t.id === state.activeThemeId) || state.themes[0];
 
   const activeCategoryDef = useMemo(() => {
-    const cid = resolveStudioCategoryId(editingLayout.category, editingLayout.subCategory);
+    const cid = resolveStudioCategoryId(
+      editingLayout.category,
+      editingLayout.subCategory,
+      editingLayout.languageTag,
+      editingLayout.id
+    );
     return STUDIO_LAYOUT_CATEGORIES.find((c) => c.id === cid) || STUDIO_LAYOUT_CATEGORIES[0];
-  }, [editingLayout.category, editingLayout.subCategory]);
+  }, [editingLayout.category, editingLayout.subCategory, editingLayout.languageTag, editingLayout.id]);
+
+  const activeLayoutTypeOption = useMemo(
+    () => resolveLayoutTypeOption(editingLayout),
+    [editingLayout]
+  );
 
   const selectedRow: KeyboardRow | undefined =
     editingLayout.rows.find((r) => r.id === selectedRowId) || editingLayout.rows[0];
@@ -319,7 +317,6 @@ export const LayoutEditorStudioTab: React.FC<LayoutEditorStudioTabProps> = ({
 
   const selectLayout = (layout: KeyboardLayout) => {
     setEditingLayoutId(layout.id);
-    setLayoutNameDraft(layout.name);
     onSelectPreviewLayout(layout.id);
     const firstRow = layout.rows[0];
     setSelectedRowId(firstRow?.id || null);
@@ -347,15 +344,10 @@ export const LayoutEditorStudioTab: React.FC<LayoutEditorStudioTabProps> = ({
   };
 
   // ======================== SAF Backup & Import ========================
-  const resolvedBackupFolder =
-    activeCategoryDef.id === 'main' || activeCategoryDef.id === 'custom'
-      ? editingLayout.languageTag === 'en'
-        ? 'layout/English'
-        : 'layout/Bengali'
-      : activeCategoryDef.defaultFolder;
+  const resolvedBackupFolder = activeCategoryDef.defaultFolder;
 
   const handleSafBackup = async () => {
-    const resolvedName = layoutNameDraft.trim() || editingLayout.name;
+    const resolvedName = editingLayout.name;
     const layoutSnapshot: KeyboardLayout = {
       ...editingLayout,
       name: resolvedName,
@@ -435,7 +427,6 @@ export const LayoutEditorStudioTab: React.FC<LayoutEditorStudioTabProps> = ({
     const target = importedList[0];
     if (target) {
       selectLayout(target);
-      setLayoutNameDraft(target.name);
     }
     if (importedList.length > 1) {
       showNotice('ok', `${importedList.length}টি লেআউট Existing list-এ যুক্ত হয়েছে (${sourceLabel})`);
@@ -459,11 +450,10 @@ export const LayoutEditorStudioTab: React.FC<LayoutEditorStudioTabProps> = ({
   };
 
   const handleSaveOverwrite = () => {
-    const finalName = layoutNameDraft.trim() || editingLayout.name;
-    setLayoutNameDraft(finalName);
+    const finalName = editingLayout.name;
     onUpdateState((prev) => ({
       ...prev,
-      layouts: overwriteExistingLayout(prev.layouts, editingLayout.id, finalName),
+      layouts: prev.layouts.map((l) => (l.id === editingLayout.id ? { ...editingLayout } : l)),
     }));
     triggerSaveFeedback(`Saved "${finalName}"`);
     showNotice('ok', `"${finalName}" লেআউট overwrite হয়ে সংরক্ষিত হয়েছে`);
@@ -495,16 +485,14 @@ export const LayoutEditorStudioTab: React.FC<LayoutEditorStudioTabProps> = ({
   };
 
   const handleOpenSetDefaultModal = () => {
-    setPendingDefaultTypeId(null);
     setShowSetDefaultModal(true);
   };
 
   const handleConfirmSetDefault = () => {
-    if (!pendingDefaultTypeId) return;
     const { nextDefaults, option } = applyDefaultLayoutAssignment(
       state.settings.defaultLayouts,
       editingLayout.id,
-      pendingDefaultTypeId
+      activeLayoutTypeOption.id
     );
     onUpdateState((prev) => ({
       ...prev,
@@ -518,15 +506,47 @@ export const LayoutEditorStudioTab: React.FC<LayoutEditorStudioTabProps> = ({
     triggerSaveFeedback(`Default: ${option.label}`);
     showNotice(
       'ok',
-      `"${layoutNameDraft.trim() || editingLayout.name}" কে ${option.label}-এর ডিফল্ট লেআউট হিসেবে সেট করা হয়েছে`
+      `"${editingLayout.name}" কে ${option.label}-এর ডিফল্ট লেআউট হিসেবে সেট করা হয়েছে`
     );
+  };
+
+  const handleConfirmDeleteLayout = () => {
+    if (!pendingDeleteLayout) return;
+    const target = pendingDeleteLayout;
+    const result = deleteExistingLayout(
+      state.layouts,
+      state.settings.defaultLayouts,
+      target.id,
+      editingLayout.id
+    );
+    if (!result.deleted) {
+      setPendingDeleteLayout(null);
+      showNotice('err', 'কমপক্ষে একটি লেআউট থাকতে হবে, শেষ লেআউট ডিলিট করা যাবে না');
+      return;
+    }
+    onUpdateState((prev) => ({
+      ...prev,
+      layouts: result.layouts,
+      settings: {
+        ...prev.settings,
+        defaultLayouts: result.nextDefaults,
+      },
+    }));
+    if (result.nextEditingId !== editingLayout.id) {
+      const nextLayout = result.layouts.find((l) => l.id === result.nextEditingId) || result.layouts[0];
+      if (nextLayout) {
+        selectLayout(nextLayout);
+      }
+    }
+    setPendingDeleteLayout(null);
+    showNotice('ok', `"${target.name}" লেআউট ডিলিট করা হয়েছে`);
   };
 
   // ======================== Create New Layout ========================
   const handleCreateLayout = () => {
     const cleanName = newName.trim() || `Custom ${state.layouts.length + 1}`;
     const catDef =
-      STUDIO_LAYOUT_CATEGORIES.find((c) => c.id === newCategoryId) || STUDIO_LAYOUT_CATEGORIES[1];
+      STUDIO_LAYOUT_CATEGORIES.find((c) => c.id === newCategoryId) || STUDIO_LAYOUT_CATEGORIES[0];
     const id = `layout-${Date.now()}`;
     const makeChar = (lbl: string, idx: number): KeyboardKey => ({
       id: `${id}-k-${idx}`,
@@ -656,7 +676,7 @@ export const LayoutEditorStudioTab: React.FC<LayoutEditorStudioTabProps> = ({
     }));
     selectLayout(created);
     setNewName('');
-    setShowCreatePanel(false);
+    setShowCreateModal(false);
     showNotice('ok', `নতুন লেআউট "${created.name}" তৈরি হয়েছে`);
   };
 
@@ -1215,7 +1235,7 @@ export const LayoutEditorStudioTab: React.FC<LayoutEditorStudioTabProps> = ({
         </div>
       )}
 
-      {/* 1. HERO IMAGE BANNER + CREATE / IMPORT / BACKUP ACTION BAR */}
+      {/* 1. HERO IMAGE BANNER + CREATE/IMPORT/BACKUP + SAVE/SAVE AS/SET DEFAULT */}
       <div className={`${GLASS_CARD} p-2.5 sm:p-3 space-y-2.5 bg-gradient-to-b from-slate-900/5 via-sky-50/85 to-indigo-50/90 border-sky-200 overflow-hidden`}>
         <div className="relative rounded-2xl overflow-hidden border border-indigo-300/60 shadow-[0_10px_28px_rgba(30,58,138,0.22)]">
           <img
@@ -1229,14 +1249,14 @@ export const LayoutEditorStudioTab: React.FC<LayoutEditorStudioTabProps> = ({
         <div className="grid grid-cols-3 gap-2">
           <button
             type="button"
-            onClick={() => setShowCreatePanel((v) => !v)}
-            className={`min-h-[44px] px-3 py-2 rounded-2xl font-bold text-xs sm:text-sm inline-flex items-center justify-center gap-1.5 transition-all whitespace-nowrap ${
-              showCreatePanel
-                ? 'bg-gradient-to-b from-rose-400 via-rose-500 to-rose-700 text-white border border-rose-300/80 shadow-[0_4px_0_#9f1239,0_8px_16px_rgba(225,29,72,0.26)] active:translate-y-[2px] active:shadow-[0_2px_0_#9f1239]'
-                : 'bg-gradient-to-b from-amber-300 via-amber-400 to-amber-500 text-slate-950 border border-amber-200/90 shadow-[0_4px_0_#b45309,0_8px_16px_rgba(217,119,6,0.24)] hover:brightness-105 active:translate-y-[2px] active:shadow-[0_2px_0_#b45309]'
-            }`}
+            onClick={() => {
+              setNewName('');
+              setNewCategoryId(activeLayoutTypeOption.id);
+              setShowCreateModal(true);
+            }}
+            className="min-h-[44px] px-3 py-2 rounded-2xl font-bold text-xs sm:text-sm text-slate-950 inline-flex items-center justify-center gap-1.5 bg-gradient-to-b from-amber-300 via-amber-400 to-amber-500 border border-amber-200/90 shadow-[0_4px_0_#b45309,0_8px_16px_rgba(217,119,6,0.24)] hover:brightness-105 active:translate-y-[2px] active:shadow-[0_2px_0_#b45309] transition-all whitespace-nowrap"
           >
-            {showCreatePanel ? <X className="w-4 h-4 shrink-0" /> : <Plus className="w-4 h-4 shrink-0" />}
+            <Plus className="w-4 h-4 shrink-0" />
             <span>Create</span>
           </button>
 
@@ -1258,9 +1278,54 @@ export const LayoutEditorStudioTab: React.FC<LayoutEditorStudioTabProps> = ({
             <span>Backup</span>
           </button>
         </div>
+
+        {/* Save, Save as & Set Default in the same line directly below Create/Import/Backup */}
+        <div className="grid grid-cols-3 gap-2">
+          <button
+            type="button"
+            onClick={handleSaveOverwrite}
+            className={`min-h-[44px] px-2.5 sm:px-3.5 py-2 rounded-2xl font-extrabold text-xs sm:text-sm text-white inline-flex items-center justify-center gap-1.5 border border-emerald-200/80 transition-all whitespace-nowrap ${
+              saveFeedback
+                ? 'bg-gradient-to-b from-emerald-300 via-emerald-500 to-teal-700 shadow-[0_4px_0_#065f46,0_10px_20px_rgba(16,185,129,0.42)] scale-[1.02]'
+                : 'bg-gradient-to-b from-emerald-400 via-emerald-500 to-emerald-700 shadow-[0_4px_0_#065f46,0_8px_16px_rgba(5,150,105,0.28)] hover:brightness-105'
+            } active:translate-y-[2px] active:shadow-[0_2px_0_#065f46]`}
+          >
+            {saveFeedback ? <Check className="w-4 h-4 shrink-0" /> : <Save className="w-4 h-4 shrink-0" />}
+            <span>Save</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleOpenSaveAsModal}
+            className="min-h-[44px] px-2.5 sm:px-3.5 py-2 rounded-2xl font-extrabold text-xs sm:text-sm text-white inline-flex items-center justify-center gap-1.5 bg-gradient-to-b from-indigo-400 via-violet-500 to-purple-700 border border-indigo-200/80 shadow-[0_4px_0_#4338ca,0_8px_16px_rgba(99,102,241,0.28)] hover:brightness-105 active:translate-y-[2px] active:shadow-[0_2px_0_#4338ca] transition-all whitespace-nowrap"
+          >
+            <CopyPlus className="w-4 h-4 shrink-0" />
+            <span>Save as</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleOpenSetDefaultModal}
+            className="min-h-[44px] px-2.5 sm:px-3.5 py-2 rounded-2xl font-extrabold text-xs sm:text-sm text-slate-950 inline-flex items-center justify-center gap-1.5 bg-gradient-to-b from-amber-300 via-amber-400 to-orange-500 border border-amber-200/90 shadow-[0_4px_0_#9a3412,0_8px_16px_rgba(234,88,12,0.26)] hover:brightness-105 active:translate-y-[2px] active:shadow-[0_2px_0_#9a3412] transition-all whitespace-nowrap"
+          >
+            <Star className="w-4 h-4 shrink-0 fill-amber-700 text-amber-800" />
+            <span>Set Default</span>
+          </button>
+        </div>
+
+        {saveFeedback && (
+          <div
+            key={saveFeedback.key}
+            role="status"
+            className="animate-talgol-studio-save-pop rounded-2xl px-4 py-2 bg-gradient-to-r from-emerald-500 via-teal-500 to-cyan-500 text-white shadow-[0_8px_22px_rgba(16,185,129,0.34)] flex items-center justify-center gap-2 text-xs sm:text-sm font-extrabold"
+          >
+            <CheckCircle2 className="w-4 h-4 shrink-0 animate-bounce" />
+            <span>{saveFeedback.label}</span>
+          </div>
+        )}
       </div>
 
-      {/* 2. EDIT EXISTING LAYOUT BUTTON + LAYOUT NAME + LANGUAGE + HORIZONTAL CATEGORY + FONT + TYPE */}
+      {/* 2. EDIT EXISTING LAYOUT + LAYOUT NAME TEXTVIEW + LANGUAGE + LAYOUT MODE + LAYOUT TYPE + FONT */}
       <div className={`${GLASS_CARD} p-2.5 sm:p-3 space-y-2.5 bg-emerald-50/45 border-emerald-200`}>
         {/* Animated Stylish Edit Existing Layout Button */}
         <div className="flex flex-col sm:flex-row gap-2 sm:items-center justify-between">
@@ -1285,60 +1350,37 @@ export const LayoutEditorStudioTab: React.FC<LayoutEditorStudioTabProps> = ({
           </button>
         </div>
 
-        {/* Create New Layout Inline Drawer */}
-        {showCreatePanel && (
-          <div className={`${GLASS_SUBCARD} p-2.5 space-y-2 border-amber-300/80 bg-amber-50/40 animate-talgol-studio-confirm-rise`}>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-              <input
-                type="text"
-                value={newName}
-                onChange={(e) => setNewName(e.target.value)}
-                placeholder="Layout Name (যেমন: আমার বাংলা)"
-                className={studioInput('amber')}
-              />
-              <select
-                value={newLang}
-                onChange={(e) => setNewLang(e.target.value as 'bn' | 'en')}
-                className={studioInput('cyan')}
-              >
-                <option value="bn">Language: Bangla (বাংলা)</option>
-                <option value="en">Language: English</option>
-              </select>
-              <select
-                value={newCategoryId}
-                onChange={(e) => setNewCategoryId(e.target.value as StudioCategoryDef['id'])}
-                className={studioInput('fuchsia')}
-              >
-                {STUDIO_LAYOUT_CATEGORIES.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    Category: {c.label}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="flex justify-end">
-              <button type="button" onClick={handleCreateLayout} className={GLOSS_BTN_EMERALD}>
-                <Check className="w-4 h-4" />
-                Create & Open Layout
-              </button>
-            </div>
-          </div>
-        )}
-
-        {/* Layout Name & Language Selection */}
+        {/* Stylish Non-Editable Layout Name TextView & Language Selection */}
         <div className="grid grid-cols-1 sm:grid-cols-12 gap-2 items-end">
-          <label className="sm:col-span-7 block">
+          <div className="sm:col-span-7">
             <span className="text-[11px] font-bold text-slate-700 block mb-0.5">
               Layout Name
             </span>
-            <input
-              type="text"
-              value={layoutNameDraft}
-              onChange={(e) => setLayoutNameDraft(e.target.value)}
-              placeholder="Enter layout name"
-              className={`${studioInput('rose')} font-semibold`}
-            />
-          </label>
+            <div
+              data-testid="layout-name-textview"
+              className="min-h-[42px] px-3.5 py-2 rounded-2xl border-2 border-indigo-300/90 bg-gradient-to-r from-white via-sky-50/90 to-indigo-50/90 shadow-[inset_0_1px_2px_rgba(255,255,255,0.95),0_4px_12px_rgba(79,70,229,0.12)] flex items-center justify-between gap-2"
+            >
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="w-2.5 h-2.5 rounded-full bg-gradient-to-r from-indigo-500 to-fuchsia-500 shrink-0 shadow-xs" />
+                <span className="text-xs sm:text-sm font-extrabold text-slate-900 truncate">
+                  {editingLayout.name}
+                </span>
+              </div>
+              <div className="flex items-center gap-1.5 shrink-0">
+                <span
+                  className={`text-[10px] font-extrabold px-2 py-0.5 rounded-lg border ${activeLayoutTypeOption.badgeClass}`}
+                >
+                  {activeLayoutTypeOption.label}
+                </span>
+                {assignedDefaultTypes.length > 0 && (
+                  <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-lg bg-amber-100 text-amber-900 border border-amber-300 inline-flex items-center gap-0.5">
+                    <Star className="w-2.5 h-2.5 fill-amber-500 text-amber-700" />
+                    Default
+                  </span>
+                )}
+              </div>
+            </div>
+          </div>
 
           <div className="sm:col-span-5">
             <span className="text-xs font-bold text-slate-700 block mb-1">Language</span>
@@ -1365,128 +1407,123 @@ export const LayoutEditorStudioTab: React.FC<LayoutEditorStudioTabProps> = ({
           </div>
         </div>
 
-        {/* Layout Category (Horizontally Scrollable Categories) */}
+        {/* Layout Mode (Placed ABOVE Layout Type) */}
+        <div>
+          <span className="text-[11px] font-bold text-slate-700 block mb-0.5">
+            Layout Mode
+          </span>
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={() => mutateLayout((l) => ({ ...l, inputMode: 'normal' }))}
+              className={
+                (editingLayout.inputMode ?? 'normal') === 'normal'
+                  ? GLOSS_BTN_EMERALD
+                  : GLOSS_BTN_GLASS
+              }
+            >
+              Normal Layout
+            </button>
+            <button
+              type="button"
+              onClick={() => mutateLayout((l) => ({ ...l, inputMode: 'phonetic' }))}
+              className={
+                editingLayout.inputMode === 'phonetic' ? GLOSS_BTN_EMERALD : GLOSS_BTN_GLASS
+              }
+            >
+              Phonetic
+            </button>
+          </div>
+        </div>
+
+        {/* Layout Type (Horizontally Scrollable 12 Items) */}
         <div>
           <span className="text-[11px] font-bold text-slate-700 block mb-1">
-            Layout Category
+            Layout Type
           </span>
           <div className="flex items-center gap-1.5 overflow-x-auto pb-1 no-scrollbar">
-            {STUDIO_LAYOUT_CATEGORIES.map((cat) => {
-              const selected = activeCategoryDef.id === cat.id;
+            {DEFAULT_LAYOUT_TYPE_OPTIONS.map((typeOpt) => {
+              const selected = activeLayoutTypeOption.id === typeOpt.id;
               return (
                 <button
-                  key={cat.id}
+                  key={typeOpt.id}
                   type="button"
                   onClick={() => {
-                    mutateLayout((l) => ({
-                      ...l,
-                      category: cat.category,
-                      subCategory: cat.subCategory,
-                    }));
+                    mutateLayout((l) => applyLayoutTypeToLayout(l, typeOpt.id));
                   }}
                   className={`shrink-0 whitespace-nowrap min-h-[38px] px-3.5 py-1.5 rounded-2xl text-xs font-bold transition-all ${
                     selected
-                      ? 'text-white bg-gradient-to-b from-blue-400 via-blue-500 to-blue-700 border border-blue-200/80 shadow-[0_5px_14px_rgba(37,99,235,0.28),inset_0_1.5px_2px_rgba(255,255,255,0.65)]'
+                      ? `text-white bg-gradient-to-r ${typeOpt.accentGradient} border border-white/80 shadow-[0_5px_14px_rgba(37,99,235,0.28),inset_0_1.5px_2px_rgba(255,255,255,0.65)]`
                       : 'text-slate-800 bg-white/85 hover:bg-white border border-sky-200/75 shadow-sm'
                   }`}
                 >
-                  {cat.label}
+                  {typeOpt.label}
                 </button>
               );
             })}
           </div>
         </div>
 
-        {/* Layout Font Set (.ttf / .otf / .zip) + Phonetic vs Normal Mode */}
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-2 items-end">
-          <div className="md:col-span-5">
-            <span className="text-[11px] font-bold text-slate-700 block mb-0.5">
-              Layout Font Set
-            </span>
-            <div className="flex gap-1.5">
-              <select
-                value={
-                  editingLayout.customFontId
-                    ? `custom:${editingLayout.customFontId}`
-                    : editingLayout.fontFamily || ''
+        {/* Layout Font Set (.ttf / .otf / .zip) */}
+        <div>
+          <span className="text-[11px] font-bold text-slate-700 block mb-0.5">
+            Layout Font Set
+          </span>
+          <div className="flex gap-1.5">
+            <select
+              value={
+                editingLayout.customFontId
+                  ? `custom:${editingLayout.customFontId}`
+                  : editingLayout.fontFamily || ''
+              }
+              onChange={(e) => {
+                const val = e.target.value;
+                if (val.startsWith('custom:')) {
+                  const id = val.slice('custom:'.length);
+                  const asset = (state.customFonts ?? []).find((f) => f.id === id);
+                  mutateLayout((l) => ({
+                    ...l,
+                    customFontId: id,
+                    customFontName: asset?.name,
+                    fontFamily: undefined,
+                  }));
+                } else {
+                  mutateLayout((l) => ({
+                    ...l,
+                    customFontId: undefined,
+                    customFontName: undefined,
+                    fontFamily: val || undefined,
+                  }));
                 }
-                onChange={(e) => {
-                  const val = e.target.value;
-                  if (val.startsWith('custom:')) {
-                    const id = val.slice('custom:'.length);
-                    const asset = (state.customFonts ?? []).find((f) => f.id === id);
-                    mutateLayout((l) => ({
-                      ...l,
-                      customFontId: id,
-                      customFontName: asset?.name,
-                      fontFamily: undefined,
-                    }));
-                  } else {
-                    mutateLayout((l) => ({
-                      ...l,
-                      customFontId: undefined,
-                      customFontName: undefined,
-                      fontFamily: val || undefined,
-                    }));
-                  }
-                }}
-                className={`flex-1 ${studioInput('teal')}`}
-              >
-                <optgroup label="Built-in Fonts">
-                  {BUILT_IN_KEY_FONT_OPTIONS.map((f) => (
-                    <option key={f.label} value={f.value}>
-                      {f.label}
+              }}
+              className={`flex-1 ${studioInput('teal')}`}
+            >
+              <optgroup label="Built-in Fonts">
+                {BUILT_IN_KEY_FONT_OPTIONS.map((f) => (
+                  <option key={f.label} value={f.value}>
+                    {f.label}
+                  </option>
+                ))}
+              </optgroup>
+              {(state.customFonts ?? []).length > 0 && (
+                <optgroup label="Imported (.ttf/.otf/.zip)">
+                  {(state.customFonts ?? []).map((cf) => (
+                    <option key={cf.id} value={`custom:${cf.id}`}>
+                      {cf.name} (.{cf.format})
                     </option>
                   ))}
                 </optgroup>
-                {(state.customFonts ?? []).length > 0 && (
-                  <optgroup label="Imported (.ttf/.otf/.zip)">
-                    {(state.customFonts ?? []).map((cf) => (
-                      <option key={cf.id} value={`custom:${cf.id}`}>
-                        {cf.name} (.{cf.format})
-                      </option>
-                    ))}
-                  </optgroup>
-                )}
-              </select>
-              <button
-                type="button"
-                onClick={() => fontFileRef.current?.click()}
-                className={GLOSS_BTN_GLASS}
-                title="Import .ttf, .otf, or .zip font"
-              >
-                <FileUp className="w-4 h-4 text-blue-600" />
-                Font
-              </button>
-            </div>
-          </div>
-
-          <div className="md:col-span-7">
-            <span className="text-[11px] font-bold text-slate-700 block mb-0.5">
-              Layout Mode
-            </span>
-            <div className="grid grid-cols-2 gap-1.5">
-              <button
-                type="button"
-                onClick={() => mutateLayout((l) => ({ ...l, inputMode: 'normal' }))}
-                className={
-                  (editingLayout.inputMode ?? 'normal') === 'normal'
-                    ? GLOSS_BTN_EMERALD
-                    : GLOSS_BTN_GLASS
-                }
-              >
-                Normal Layout
-              </button>
-              <button
-                type="button"
-                onClick={() => mutateLayout((l) => ({ ...l, inputMode: 'phonetic' }))}
-                className={
-                  editingLayout.inputMode === 'phonetic' ? GLOSS_BTN_EMERALD : GLOSS_BTN_GLASS
-                }
-              >
-                Phonetic
-              </button>
-            </div>
+              )}
+            </select>
+            <button
+              type="button"
+              onClick={() => fontFileRef.current?.click()}
+              className={GLOSS_BTN_GLASS}
+              title="Import .ttf, .otf, or .zip font"
+            >
+              <FileUp className="w-4 h-4 text-blue-600" />
+              Font
+            </button>
           </div>
         </div>
 
@@ -1759,12 +1796,15 @@ export const LayoutEditorStudioTab: React.FC<LayoutEditorStudioTabProps> = ({
           </div>
         )}
 
-        {/* Toolbar Below Preview: Add Key, Delete Key, Duplicate Key, Add Row, Remove Row */}
-        <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+        {/* Toolbar Below Preview: Single Horizontal Scroll Line for Add Key, Delete Key, Duplicate Key, Add Row, Remove Row */}
+        <div
+          data-testid="key-row-actions-bar"
+          className="flex flex-nowrap items-center gap-1.5 pt-0.5 overflow-x-auto no-scrollbar pb-1"
+        >
           <button
             type="button"
             onClick={() => setShowAddKeyModal(true)}
-            className={GLOSS_BTN_BLUE}
+            className={`${GLOSS_BTN_BLUE} shrink-0 whitespace-nowrap`}
           >
             <Plus className="w-4 h-4" />
             Add Key
@@ -1773,7 +1813,7 @@ export const LayoutEditorStudioTab: React.FC<LayoutEditorStudioTabProps> = ({
             type="button"
             disabled={!selectedKey}
             onClick={handleDeleteSelectedKey}
-            className={`${GLOSS_BTN_ROSE} disabled:opacity-45`}
+            className={`${GLOSS_BTN_ROSE} shrink-0 whitespace-nowrap disabled:opacity-45`}
           >
             <Trash2 className="w-4 h-4" />
             Delete Key
@@ -1782,12 +1822,16 @@ export const LayoutEditorStudioTab: React.FC<LayoutEditorStudioTabProps> = ({
             type="button"
             disabled={!selectedKey}
             onClick={handleDuplicateSelectedKey}
-            className={`${GLOSS_BTN_GLASS} disabled:opacity-45`}
+            className={`${GLOSS_BTN_GLASS} shrink-0 whitespace-nowrap disabled:opacity-45`}
           >
             <CopyPlus className="w-4 h-4 text-indigo-600" />
             Duplicate Key
           </button>
-          <button type="button" onClick={handleAddRow} className={GLOSS_BTN_EMERALD}>
+          <button
+            type="button"
+            onClick={handleAddRow}
+            className={`${GLOSS_BTN_EMERALD} shrink-0 whitespace-nowrap`}
+          >
             <Plus className="w-4 h-4" />
             Add Row
           </button>
@@ -1795,7 +1839,7 @@ export const LayoutEditorStudioTab: React.FC<LayoutEditorStudioTabProps> = ({
             type="button"
             disabled={editingLayout.rows.length <= 1}
             onClick={handleRemoveRow}
-            className={`${GLOSS_BTN_GLASS} disabled:opacity-45 text-rose-700`}
+            className={`${GLOSS_BTN_GLASS} shrink-0 whitespace-nowrap disabled:opacity-45 text-rose-700`}
           >
             <Trash2 className="w-4 h-4" />
             Remove Row
@@ -3473,62 +3517,109 @@ export const LayoutEditorStudioTab: React.FC<LayoutEditorStudioTabProps> = ({
         </div>
       )}
 
-      {/* 5. BOTTOM 3D ACTION BAR: Save, Save as & Set Default */}
-      <div className={`${GLASS_CARD} p-3 sm:p-4 space-y-3 bg-gradient-to-r from-slate-50/90 via-indigo-50/75 to-amber-50/80 border-indigo-200/90 mb-20 lg:mb-16`}>
-        {saveFeedback && (
-          <div
-            key={saveFeedback.key}
-            role="status"
-            className="animate-talgol-studio-save-pop rounded-2xl px-4 py-2.5 bg-gradient-to-r from-emerald-500 via-teal-500 to-cyan-500 text-white shadow-[0_8px_22px_rgba(16,185,129,0.34)] flex items-center justify-center gap-2 text-xs sm:text-sm font-extrabold"
-          >
-            <CheckCircle2 className="w-5 h-5 shrink-0 animate-bounce" />
-            <span>{saveFeedback.label}</span>
+      {/* CARTOON CREATE NEW LAYOUT DIALOG */}
+      {showCreateModal && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Create New Layout"
+          className="fixed inset-0 z-50 bg-slate-950/55 backdrop-blur-sm flex items-center justify-center p-4"
+        >
+          <div className="max-w-md w-full rounded-[28px] border-4 border-indigo-950 bg-gradient-to-br from-amber-100 via-pink-100 to-sky-100 p-5 sm:p-6 space-y-4 shadow-[0_10px_0_#1e1b4b,0_22px_40px_rgba(30,27,75,0.45)] animate-talgol-studio-confirm-rise">
+            <div className="flex items-center justify-between gap-2">
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-2xl bg-gradient-to-r from-amber-300 to-orange-400 border-2 border-indigo-950 shadow-[0_3px_0_#1e1b4b]">
+                <Sparkles className="w-4 h-4 text-indigo-950 shrink-0" />
+                <h3 className="text-sm sm:text-base font-black text-indigo-950">
+                  Create New Layout
+                </h3>
+              </div>
+              <button
+                type="button"
+                aria-label="Close Create Layout"
+                onClick={() => setShowCreateModal(false)}
+                className="w-9 h-9 rounded-full bg-rose-400 hover:bg-rose-500 text-white border-2 border-indigo-950 shadow-[0_3px_0_#1e1b4b] active:translate-y-[2px] active:shadow-none flex items-center justify-center transition-all"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="space-y-3 rounded-2xl bg-white/90 border-2 border-indigo-900/80 p-3.5 shadow-[inset_0_2px_0_rgba(255,255,255,0.9)]">
+              <label className="block">
+                <span className="text-xs font-black text-indigo-950 block mb-1">
+                  Layout Name
+                </span>
+                <input
+                  type="text"
+                  autoFocus
+                  value={newName}
+                  onChange={(e) => setNewName(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      handleCreateLayout();
+                    }
+                  }}
+                  placeholder="Enter layout name..."
+                  className="w-full min-h-[42px] rounded-2xl border-2 border-indigo-900 bg-amber-50/70 px-3.5 py-2 text-sm font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-fuchsia-400"
+                />
+              </label>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <label className="block">
+                  <span className="text-[11px] font-extrabold text-indigo-900 block mb-0.5">
+                    Language
+                  </span>
+                  <select
+                    value={newLang}
+                    onChange={(e) => setNewLang(e.target.value as 'bn' | 'en')}
+                    className="w-full min-h-[38px] rounded-xl border-2 border-indigo-900/75 bg-sky-50 px-2.5 text-xs font-bold text-slate-900 focus:outline-none"
+                  >
+                    <option value="bn">বাংলা (Bangla)</option>
+                    <option value="en">English</option>
+                  </select>
+                </label>
+
+                <label className="block">
+                  <span className="text-[11px] font-extrabold text-indigo-900 block mb-0.5">
+                    Layout Type
+                  </span>
+                  <select
+                    value={newCategoryId}
+                    onChange={(e) => setNewCategoryId(e.target.value as StudioCategoryDef['id'])}
+                    className="w-full min-h-[38px] rounded-xl border-2 border-indigo-900/75 bg-fuchsia-50 px-2.5 text-xs font-bold text-slate-900 focus:outline-none"
+                  >
+                    {STUDIO_LAYOUT_CATEGORIES.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-between gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => setShowCreateModal(false)}
+                className="min-h-[42px] px-4 py-2 rounded-2xl font-extrabold text-xs sm:text-sm text-indigo-950 bg-white border-2 border-indigo-950 shadow-[0_4px_0_#1e1b4b] hover:bg-slate-100 active:translate-y-[2px] active:shadow-none transition-all"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleCreateLayout}
+                className="min-h-[44px] px-5 py-2 rounded-2xl font-black text-xs sm:text-sm text-white bg-gradient-to-b from-emerald-400 via-emerald-500 to-teal-600 border-2 border-indigo-950 shadow-[0_5px_0_#1e1b4b] hover:brightness-105 active:translate-y-[2px] active:shadow-none transition-all inline-flex items-center gap-1.5"
+              >
+                <Check className="w-4 h-4 shrink-0" />
+                <span>Create &amp; Open Layout</span>
+              </button>
+            </div>
           </div>
-        )}
-
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-          {/* Save (Overwrite) 3D Button */}
-          <button
-            type="button"
-            onClick={handleSaveOverwrite}
-            className={`min-h-[48px] px-4 py-2.5 rounded-2xl font-extrabold text-sm text-white inline-flex items-center justify-center gap-2 border border-emerald-200/80 transition-all whitespace-nowrap ${
-              saveFeedback
-                ? 'bg-gradient-to-b from-emerald-300 via-emerald-500 to-teal-700 shadow-[0_5px_0_#065f46,0_12px_24px_rgba(16,185,129,0.42)] scale-[1.02]'
-                : 'bg-gradient-to-b from-emerald-400 via-emerald-500 to-emerald-700 shadow-[0_5px_0_#065f46,0_10px_20px_rgba(5,150,105,0.3)] hover:brightness-105'
-            } active:translate-y-[3px] active:shadow-[0_2px_0_#065f46]`}
-          >
-            {saveFeedback ? <Check className="w-4 h-4 shrink-0" /> : <Save className="w-4 h-4 shrink-0" />}
-            <span>Save</span>
-          </button>
-
-          {/* Save as 3D Button */}
-          <button
-            type="button"
-            onClick={handleOpenSaveAsModal}
-            className="min-h-[48px] px-4 py-2.5 rounded-2xl font-extrabold text-sm text-white inline-flex items-center justify-center gap-2 bg-gradient-to-b from-sky-400 via-blue-500 to-indigo-700 border border-sky-200/80 shadow-[0_5px_0_#1e3a8a,0_10px_20px_rgba(37,99,235,0.3)] hover:brightness-105 active:translate-y-[3px] active:shadow-[0_2px_0_#1e3a8a] transition-all whitespace-nowrap"
-          >
-            <CopyPlus className="w-4 h-4 shrink-0" />
-            <span>Save as</span>
-          </button>
-
-          {/* Set Default 3D Button */}
-          <button
-            type="button"
-            onClick={handleOpenSetDefaultModal}
-            className="min-h-[48px] px-4 py-2.5 rounded-2xl font-extrabold text-sm text-slate-950 inline-flex items-center justify-center gap-2 bg-gradient-to-b from-amber-300 via-amber-400 to-orange-500 border border-amber-200/90 shadow-[0_5px_0_#9a3412,0_10px_20px_rgba(234,88,12,0.28)] hover:brightness-105 active:translate-y-[3px] active:shadow-[0_2px_0_#9a3412] transition-all whitespace-nowrap"
-          >
-            <Star className="w-4 h-4 shrink-0 fill-amber-700 text-amber-800" />
-            <span>Set Default</span>
-            {assignedDefaultTypes.length > 0 && (
-              <span className="text-[11px] font-bold text-amber-950/80">
-                ({assignedDefaultTypes.map((t) => t.label).slice(0, 1).join('')})
-              </span>
-            )}
-          </button>
         </div>
-      </div>
+      )}
 
-      {/* EDIT EXISTING LAYOUT MODAL PICKER */}
+      {/* EDIT EXISTING LAYOUT MODAL PICKER (THEMATIC ROWS + DELETE ICON) */}
       {showEditExistingModal && (
         <div
           role="dialog"
@@ -3555,35 +3646,110 @@ export const LayoutEditorStudioTab: React.FC<LayoutEditorStudioTabProps> = ({
             <div className="max-h-[58vh] overflow-y-auto space-y-2 pr-1">
               {state.layouts.map((l) => {
                 const isSelected = l.id === editingLayout.id;
-                const catId = resolveStudioCategoryId(l.category, l.subCategory);
+                const typeOpt = resolveLayoutTypeOption(l);
+                const canDelete = state.layouts.length > 1;
                 return (
-                  <button
+                  <div
                     key={l.id}
-                    type="button"
-                    onClick={() => {
-                      selectLayout(l);
-                      setShowEditExistingModal(false);
-                    }}
-                    className={`w-full text-left px-3.5 py-2.5 rounded-2xl border transition-all flex items-center justify-between gap-3 ${
+                    className={`w-full rounded-2xl border-2 transition-all flex items-center gap-2 pr-2 ${
                       isSelected
-                        ? 'bg-gradient-to-r from-indigo-600 to-violet-600 text-white border-indigo-400 shadow-md'
-                        : 'bg-white/90 hover:bg-indigo-50/90 text-slate-900 border-slate-200'
+                        ? `bg-gradient-to-r ${typeOpt.accentGradient} text-white border-white/85 shadow-[0_6px_18px_rgba(30,41,59,0.22)]`
+                        : `${typeOpt.cardThemeClass} text-slate-900 shadow-xs`
                     }`}
                   >
-                    <div className="min-w-0">
-                      <div className="text-sm font-bold truncate">{l.name}</div>
-                      <div
-                        className={`text-xs truncate ${
-                          isSelected ? 'text-indigo-100' : 'text-slate-500'
-                        }`}
-                      >
-                        {l.languageTag === 'bn' ? 'বাংলা' : 'English'} · {catId}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        selectLayout(l);
+                        setShowEditExistingModal(false);
+                      }}
+                      className="flex-1 min-w-0 text-left px-3.5 py-2.5 flex items-center justify-between gap-2.5"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <div className="text-sm font-extrabold truncate">{l.name}</div>
+                        <div className="mt-0.5 flex items-center gap-1.5 flex-wrap">
+                          <span
+                            className={`text-[10px] font-bold px-2 py-0.5 rounded-lg border ${
+                              isSelected
+                                ? 'bg-white/20 text-white border-white/40'
+                                : typeOpt.badgeClass
+                            }`}
+                          >
+                            {typeOpt.label}
+                          </span>
+                          <span
+                            className={`text-[11px] font-semibold ${
+                              isSelected ? 'text-white/90' : 'text-slate-600'
+                            }`}
+                          >
+                            {l.languageTag === 'bn' ? 'বাংলা' : 'English'}
+                          </span>
+                        </div>
                       </div>
-                    </div>
-                    {isSelected && <CheckCircle2 className="w-5 h-5 shrink-0 text-amber-300" />}
-                  </button>
+                      {isSelected && <CheckCircle2 className="w-5 h-5 shrink-0 text-amber-200" />}
+                    </button>
+
+                    <button
+                      type="button"
+                      disabled={!canDelete}
+                      aria-label={`Delete ${l.name}`}
+                      title={canDelete ? `Delete ${l.name}` : 'Cannot delete last layout'}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setPendingDeleteLayout(l);
+                      }}
+                      className={`min-w-[38px] min-h-[38px] rounded-xl border flex items-center justify-center transition-all shrink-0 disabled:opacity-35 ${
+                        isSelected
+                          ? 'bg-white/20 hover:bg-rose-500 text-white border-white/40'
+                          : 'bg-white/90 hover:bg-rose-500 hover:text-white text-rose-600 border-rose-200 shadow-xs'
+                      }`}
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
                 );
               })}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* DELETE EXISTING LAYOUT CONFIRMATION DIALOG */}
+      {pendingDeleteLayout && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Confirm Delete Layout"
+          className="fixed inset-0 z-[60] bg-slate-950/60 backdrop-blur-sm flex items-center justify-center p-4"
+        >
+          <div className="max-w-sm w-full rounded-[26px] border-4 border-rose-950 bg-gradient-to-br from-rose-50 via-amber-50 to-orange-100 p-5 space-y-4 shadow-[0_10px_0_#4c0519,0_22px_36px_rgba(76,5,25,0.45)] animate-talgol-studio-confirm-rise">
+            <div className="flex items-start gap-3">
+              <div className="w-10 h-10 rounded-2xl bg-rose-500 text-white border-2 border-rose-950 shadow-[0_3px_0_#4c0519] flex items-center justify-center shrink-0">
+                <Trash2 className="w-5 h-5" />
+              </div>
+              <div className="min-w-0">
+                <h4 className="text-base font-black text-rose-950">Delete Layout?</h4>
+                <p className="text-xs sm:text-sm font-bold text-slate-800 mt-1 break-words">
+                  Are you sure you want to delete &ldquo;{pendingDeleteLayout.name}&rdquo;?
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => setPendingDeleteLayout(null)}
+                className="min-h-[40px] px-4 py-2 rounded-2xl font-extrabold text-xs sm:text-sm text-slate-800 bg-white border-2 border-slate-800 shadow-[0_3px_0_#1e293b] hover:bg-slate-100 active:translate-y-[2px] active:shadow-none transition-all"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmDeleteLayout}
+                className="min-h-[40px] px-4 py-2 rounded-2xl font-black text-xs sm:text-sm text-white bg-gradient-to-b from-rose-400 via-rose-500 to-rose-700 border-2 border-rose-950 shadow-[0_4px_0_#4c0519] hover:brightness-105 active:translate-y-[2px] active:shadow-none transition-all"
+              >
+                Delete
+              </button>
             </div>
           </div>
         </div>
@@ -3675,89 +3841,62 @@ export const LayoutEditorStudioTab: React.FC<LayoutEditorStudioTabProps> = ({
         </div>
       )}
 
-      {/* SET DEFAULT MODAL: "Select layout type and set default" */}
+      {/* CARTOON SET DEFAULT DIALOG */}
       {showSetDefaultModal && (
         <div
           role="dialog"
           aria-modal="true"
-          aria-label="Select layout type and set default"
+          aria-label="Set Default Layout"
           className="fixed inset-0 z-50 bg-slate-950/55 backdrop-blur-sm flex items-center justify-center p-4"
         >
-          <div className={`${GLASS_CARD} max-w-lg w-full p-5 sm:p-6 space-y-4 animate-talgol-studio-confirm-rise`}>
+          <div className="max-w-md w-full rounded-[28px] border-4 border-indigo-950 bg-gradient-to-br from-amber-100 via-yellow-50 to-emerald-100 p-5 sm:p-6 space-y-4 shadow-[0_10px_0_#1e1b4b,0_22px_40px_rgba(30,27,75,0.45)] animate-talgol-studio-confirm-rise">
             <div className="flex items-center justify-between gap-2">
-              <h3 className="text-base sm:text-lg font-extrabold text-slate-900 flex items-center gap-2">
-                <Wand2 className="w-5 h-5 text-amber-600 shrink-0" />
-                <span>Select layout type and set default</span>
-              </h3>
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-2xl bg-gradient-to-r from-amber-300 via-yellow-300 to-orange-400 border-2 border-indigo-950 shadow-[0_3px_0_#1e1b4b]">
+                <Star className="w-4 h-4 fill-indigo-950 text-indigo-950 shrink-0" />
+                <h3 className="text-sm sm:text-base font-black text-indigo-950">Set Default</h3>
+              </div>
               <button
                 type="button"
                 aria-label="Close Set Default"
                 onClick={() => setShowSetDefaultModal(false)}
-                className="min-w-[40px] min-h-[40px] rounded-xl bg-white/90 border border-slate-200 flex items-center justify-center text-slate-700 hover:bg-slate-100"
+                className="w-9 h-9 rounded-full bg-rose-400 hover:bg-rose-500 text-white border-2 border-indigo-950 shadow-[0_3px_0_#1e1b4b] active:translate-y-[2px] active:shadow-none flex items-center justify-center transition-all"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-[54vh] overflow-y-auto pr-1">
-              {DEFAULT_LAYOUT_TYPE_OPTIONS.map((opt) => {
-                const selected = pendingDefaultTypeId === opt.id;
-                const alreadyAssigned =
-                  state.settings.defaultLayouts[opt.slotKey] === editingLayout.id ||
-                  (opt.syncSlotKey
-                    ? state.settings.defaultLayouts[opt.syncSlotKey] === editingLayout.id
-                    : false);
-                return (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    aria-pressed={selected}
-                    onClick={() => setPendingDefaultTypeId(opt.id)}
-                    className={`w-full text-left px-3.5 py-2.5 rounded-2xl border font-bold text-xs sm:text-sm transition-all flex items-center justify-between gap-2 ${
-                      selected
-                        ? `bg-gradient-to-r ${opt.accentGradient} text-white border-white/80 shadow-[0_6px_16px_rgba(30,41,59,0.22)] scale-[1.01]`
-                        : 'bg-white/92 hover:bg-sky-50/90 text-slate-800 border-slate-200/90'
-                    }`}
-                  >
-                    <span className="inline-flex items-center gap-2 truncate">
-                      <span
-                        aria-hidden="true"
-                        className={selected ? 'text-amber-200' : 'text-indigo-500'}
-                      >
-                        ◆
-                      </span>
-                      <span className="truncate">{opt.label}</span>
-                    </span>
-                    {selected ? (
-                      <CheckCircle2 className="w-4 h-4 shrink-0 text-white" />
-                    ) : alreadyAssigned ? (
-                      <span className="text-[10px] font-bold text-emerald-700">Active</span>
-                    ) : null}
-                  </button>
-                );
-              })}
+            <div className="rounded-2xl bg-white/95 border-2 border-indigo-950 p-4 space-y-2.5 shadow-[inset_0_2px_0_rgba(255,255,255,0.95)]">
+              <div className="flex items-center gap-2 flex-wrap">
+                <span
+                  className={`text-xs font-black px-2.5 py-1 rounded-xl border-2 border-indigo-950/70 bg-gradient-to-r ${activeLayoutTypeOption.accentGradient} text-white shadow-xs`}
+                >
+                  {activeLayoutTypeOption.label}
+                </span>
+                <span className="text-xs font-extrabold text-slate-600 truncate">
+                  {editingLayout.name}
+                </span>
+              </div>
+              <p className="text-sm sm:text-base font-black text-indigo-950 leading-snug">
+                {formatSetDefaultMessage(activeLayoutTypeOption)}
+              </p>
             </div>
 
-            <div className="flex items-center justify-between gap-2 pt-1 min-h-[48px]">
+            <div className="flex items-center justify-between gap-2 pt-1">
               <button
                 type="button"
                 onClick={() => setShowSetDefaultModal(false)}
-                className="min-h-[42px] px-4 py-2 rounded-2xl font-bold text-xs sm:text-sm text-slate-700 bg-slate-100 hover:bg-slate-200 border border-slate-300 transition-colors"
+                className="min-h-[42px] px-4 py-2 rounded-2xl font-extrabold text-xs sm:text-sm text-indigo-950 bg-white border-2 border-indigo-950 shadow-[0_4px_0_#1e1b4b] hover:bg-slate-100 active:translate-y-[2px] active:shadow-none transition-all"
               >
                 Cancel
               </button>
-
-              {pendingDefaultTypeId && (
-                <button
-                  key={pendingDefaultTypeId}
-                  type="button"
-                  onClick={handleConfirmSetDefault}
-                  className="animate-talgol-studio-confirm-rise min-h-[44px] px-6 py-2 rounded-2xl font-extrabold text-sm text-white bg-gradient-to-b from-emerald-400 via-emerald-500 to-teal-700 border border-emerald-200/85 shadow-[0_5px_0_#065f46,0_10px_22px_rgba(16,185,129,0.34)] hover:brightness-105 active:translate-y-[2px] active:shadow-[0_2px_0_#065f46] transition-transform inline-flex items-center gap-2"
-                >
-                  <Check className="w-4 h-4 shrink-0" />
-                  <span>Confirm</span>
-                </button>
-              )}
+              <button
+                type="button"
+                onClick={handleConfirmSetDefault}
+                className="min-h-[44px] px-5 py-2 rounded-2xl font-black text-xs sm:text-sm text-white bg-gradient-to-b from-emerald-400 via-emerald-500 to-teal-600 border-2 border-indigo-950 shadow-[0_5px_0_#1e1b4b] hover:brightness-105 active:translate-y-[2px] active:shadow-none transition-all inline-flex items-center gap-1.5"
+              >
+                <Check className="w-4 h-4 shrink-0" />
+                <span>Confirm</span>
+              </button>
             </div>
           </div>
         </div>
@@ -3802,28 +3941,33 @@ export const LayoutEditorStudioTab: React.FC<LayoutEditorStudioTabProps> = ({
         </div>
       )}
 
-      {/* FLOATING KEY SELECTOR: Previous Key & Next Key */}
+      {/* COMPACT FLOATING KEY SELECTOR: Previous Key & Next Key */}
       {!showAddKeyModal &&
+        !showCreateModal &&
         !showEditExistingModal &&
         !showSaveAsModal &&
         !showSetDefaultModal &&
+        !pendingDeleteLayout &&
         flatKeys.length > 0 && (
-          <div className="fixed bottom-20 lg:bottom-5 left-3 right-3 sm:left-1/2 sm:right-auto sm:-translate-x-1/2 lg:left-6 lg:translate-x-0 z-30 pointer-events-none flex justify-center lg:justify-start">
-            <div className="pointer-events-auto inline-flex items-center gap-1.5 sm:gap-2 px-2.5 py-2 rounded-2xl bg-white/95 backdrop-blur-xl border-2 border-indigo-300/90 shadow-[0_10px_28px_rgba(30,41,59,0.2)]">
+          <div className="fixed bottom-20 lg:bottom-4 left-3 right-3 sm:left-1/2 sm:right-auto sm:-translate-x-1/2 lg:left-6 lg:translate-x-0 z-30 pointer-events-none flex justify-center lg:justify-start">
+            <div
+              data-testid="floating-key-bar"
+              className="pointer-events-auto inline-flex items-center gap-1.5 px-2 py-1 rounded-xl bg-white/95 backdrop-blur-xl border-2 border-indigo-300/90 shadow-[0_8px_22px_rgba(30,41,59,0.18)]"
+            >
               <button
                 type="button"
                 onClick={() => handleStepKey(-1)}
-                className="min-h-[40px] px-3 py-1.5 rounded-xl bg-gradient-to-b from-indigo-500 to-indigo-700 text-white text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 shadow-sm hover:brightness-105 active:scale-[0.97] transition-all"
+                className="min-h-[30px] px-2.5 py-0.5 rounded-lg bg-gradient-to-b from-indigo-500 to-indigo-700 text-white text-xs font-bold inline-flex items-center gap-1 shadow-xs hover:brightness-105 active:scale-[0.97] transition-all"
               >
-                <ArrowLeft className="w-4 h-4 shrink-0" />
+                <ArrowLeft className="w-3.5 h-3.5 shrink-0" />
                 <span>Previous Key</span>
               </button>
 
-              <div className="px-2.5 py-1 rounded-xl bg-slate-100 border border-slate-200 text-center min-w-[74px]">
-                <div className="text-xs font-extrabold text-slate-900 truncate max-w-[90px]">
+              <div className="px-2 py-0.5 rounded-lg bg-slate-100 border border-slate-200 text-center min-w-[64px] leading-tight">
+                <div className="text-[11px] font-extrabold text-slate-900 truncate max-w-[82px]">
                   {selectedKey?.label || selectedKey?.singlePress || 'Key'}
                 </div>
-                <div className="text-[10px] font-semibold text-slate-500 font-mono-tabular">
+                <div className="text-[9px] font-semibold text-slate-500 font-mono-tabular">
                   {currentFlatKeyIndex + 1}/{flatKeys.length}
                 </div>
               </div>
@@ -3831,10 +3975,10 @@ export const LayoutEditorStudioTab: React.FC<LayoutEditorStudioTabProps> = ({
               <button
                 type="button"
                 onClick={() => handleStepKey(1)}
-                className="min-h-[40px] px-3 py-1.5 rounded-xl bg-gradient-to-b from-sky-500 to-blue-700 text-white text-xs sm:text-sm font-bold inline-flex items-center gap-1.5 shadow-sm hover:brightness-105 active:scale-[0.97] transition-all"
+                className="min-h-[30px] px-2.5 py-0.5 rounded-lg bg-gradient-to-b from-sky-500 to-blue-700 text-white text-xs font-bold inline-flex items-center gap-1 shadow-xs hover:brightness-105 active:scale-[0.97] transition-all"
               >
                 <span>Next Key</span>
-                <ArrowRight className="w-4 h-4 shrink-0" />
+                <ArrowRight className="w-3.5 h-3.5 shrink-0" />
               </button>
             </div>
           </div>

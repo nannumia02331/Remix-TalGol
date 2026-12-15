@@ -86,49 +86,60 @@ export function inferFunctionKeyPresetId(key: KeyboardKey | undefined): string {
 }
 
 export type StudioCategoryOptionId =
-  | 'main'
-  | 'custom'
-  | 'edit'
+  | 'bengali'
+  | 'english'
   | 'numpad'
   | 'numpad2'
-  | 'symbol1'
-  | 'symbol2'
+  | 'symble'
+  | 'symble2'
+  | 'edit'
+  | 'edit2'
+  | 'phone'
+  | 'layout_switcher'
   | 'calculator'
-  | 'layout_switcher';
+  | 'macro';
 
 export interface StudioCategoryDef {
   id: StudioCategoryOptionId;
   label: string;
   category: LayoutCategory;
-  subCategory: LayoutSubCategory;
+  subCategory?: LayoutSubCategory;
+  languageTag?: 'bn' | 'en';
   defaultFolder: string;
   defaultSlot: keyof import('../types/keyboard').DefaultLayoutAssignments;
 }
 
 export const STUDIO_LAYOUT_CATEGORIES: StudioCategoryDef[] = [
-  { id: 'main', label: 'Main', category: 'custom', subCategory: 'main', defaultFolder: 'layout/Bengali', defaultSlot: 'main' },
-  { id: 'custom', label: 'Custom', category: 'custom', subCategory: 'custom', defaultFolder: 'layout/Bengali', defaultSlot: 'custom' },
-  { id: 'edit', label: 'Edit', category: 'edit', subCategory: 'edit', defaultFolder: 'layout/Edit', defaultSlot: 'edit' },
+  { id: 'bengali', label: 'Bengali', category: 'custom', subCategory: 'main', languageTag: 'bn', defaultFolder: 'layout/Bengali', defaultSlot: 'main' },
+  { id: 'english', label: 'English', category: 'custom', subCategory: 'main', languageTag: 'en', defaultFolder: 'layout/English', defaultSlot: 'english' },
   { id: 'numpad', label: 'Numpad', category: 'numpad', subCategory: 'numpad', defaultFolder: 'layout/Numpad', defaultSlot: 'numpad' },
-  { id: 'numpad2', label: 'Numpad 2', category: 'numpad', subCategory: 'numpad_bengali', defaultFolder: 'layout/Numpad2', defaultSlot: 'numpadBengali' },
-  { id: 'symbol1', label: 'Symbol 1', category: 'symbol', subCategory: 'symbol_1', defaultFolder: 'layout/Symble', defaultSlot: 'symbol' },
-  { id: 'symbol2', label: 'Symbol 2', category: 'symbol', subCategory: 'symbol_2', defaultFolder: 'layout/Symble2', defaultSlot: 'symbol2' },
-  { id: 'calculator', label: 'Calculator', category: 'calculator', subCategory: 'calculator', defaultFolder: 'layout/Calculator', defaultSlot: 'calculator' },
+  { id: 'numpad2', label: 'Numpad2', category: 'numpad', subCategory: 'numpad_bengali', defaultFolder: 'layout/Numpad2', defaultSlot: 'numpadBengali' },
+  { id: 'symble', label: 'Symble', category: 'symbol', subCategory: 'symbol_1', defaultFolder: 'layout/Symble', defaultSlot: 'symbol' },
+  { id: 'symble2', label: 'Symble2', category: 'symbol', subCategory: 'symbol_2', defaultFolder: 'layout/Symble2', defaultSlot: 'symbol2' },
+  { id: 'edit', label: 'Edit', category: 'edit', subCategory: 'edit', defaultFolder: 'layout/Edit', defaultSlot: 'edit' },
+  { id: 'edit2', label: 'Edit2', category: 'edit', subCategory: 'edit_2', defaultFolder: 'layout/Edit2', defaultSlot: 'edit2' },
+  { id: 'phone', label: 'Phone', category: 'phone', defaultFolder: 'layout/Phone', defaultSlot: 'phone' },
   { id: 'layout_switcher', label: 'Layout Switcher', category: 'phone', subCategory: 'layout_switcher', defaultFolder: 'layout/Layout Switcher', defaultSlot: 'layoutSwitcher' },
+  { id: 'calculator', label: 'Calculator', category: 'calculator', subCategory: 'calculator', defaultFolder: 'layout/Calculator', defaultSlot: 'calculator' },
+  { id: 'macro', label: 'Macro', category: 'custom', subCategory: 'macro', defaultFolder: 'layout/Macro', defaultSlot: 'macro' },
 ];
 
 export function resolveStudioCategoryId(
   category: LayoutCategory,
-  subCategory?: LayoutSubCategory
+  subCategory?: LayoutSubCategory,
+  languageTag?: 'bn' | 'en' | 'universal',
+  layoutId?: string
 ): StudioCategoryOptionId {
-  if (subCategory === 'main') return 'main';
-  if (subCategory === 'custom') return 'custom';
+  if (subCategory === 'macro' || layoutId === 'layout-macro-default') return 'macro';
+  if (subCategory === 'edit_2' || layoutId === 'layout-edit2-default') return 'edit2';
   if (subCategory === 'edit' || category === 'edit') return 'edit';
   if (subCategory === 'numpad_bengali') return 'numpad2';
   if (subCategory === 'numpad' || category === 'numpad') return 'numpad';
-  if (subCategory === 'symbol_2') return 'symbol2';
-  if (subCategory === 'symbol_1' || category === 'symbol') return 'symbol1';
+  if (subCategory === 'symbol_2') return 'symble2';
+  if (subCategory === 'symbol_1' || category === 'symbol') return 'symble';
   if (subCategory === 'calculator' || category === 'calculator') return 'calculator';
-  if (subCategory === 'layout_switcher' || category === 'phone') return 'layout_switcher';
-  return 'main';
+  if (subCategory === 'layout_switcher') return 'layout_switcher';
+  if (category === 'phone') return 'phone';
+  if (languageTag === 'en') return 'english';
+  return 'bengali';
 }

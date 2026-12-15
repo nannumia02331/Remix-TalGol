@@ -3,17 +3,21 @@ import assert from 'node:assert/strict';
 import { INITIAL_TALGOL_STATE } from '../data/defaultData';
 import {
   applyDefaultLayoutAssignment,
+  applyLayoutTypeToLayout,
   createSaveAsLayout,
   DEFAULT_LAYOUT_TYPE_OPTIONS,
+  deleteExistingLayout,
+  formatSetDefaultMessage,
   getAssignedDefaultTypeIdsForLayout,
   overwriteExistingLayout,
   parseImportedLayoutsJson,
+  resolveLayoutTypeOption,
   UNIQUE_LAYOUT_NAME_WARNING,
   validateUniqueLayoutName,
 } from './layoutStudioLogic';
 
 describe('Layout Editor Studio Logic', () => {
-  it('exposes the exact 12 default layout type options in order', () => {
+  it('exposes the exact 12 default layout type options in requested order', () => {
     assert.deepEqual(
       DEFAULT_LAYOUT_TYPE_OPTIONS.map((o) => o.label),
       [
@@ -25,12 +29,27 @@ describe('Layout Editor Studio Logic', () => {
         'Symble2',
         'Edit',
         'Edit2',
-        'Calculator',
         'Phone',
-        'Macro',
         'Layout Switcher',
+        'Calculator',
+        'Macro',
       ]
     );
+  });
+
+  it('resolves and applies all 12 layout types cleanly', () => {
+    const base = INITIAL_TALGOL_STATE.layouts[0];
+    assert.equal(resolveLayoutTypeOption(base).label, 'Bengali');
+
+    const asPhone = applyLayoutTypeToLayout(base, 'phone');
+    assert.equal(resolveLayoutTypeOption(asPhone).label, 'Phone');
+    assert.equal(formatSetDefaultMessage(resolveLayoutTypeOption(asPhone)), 'This will be set as default Phone layout.');
+
+    const asEdit2 = applyLayoutTypeToLayout(base, 'edit2');
+    assert.equal(resolveLayoutTypeOption(asEdit2).label, 'Edit2');
+
+    const asMacro = applyLayoutTypeToLayout(base, 'macro');
+    assert.equal(resolveLayoutTypeOption(asMacro).label, 'Macro');
   });
 
   it('rejects empty or duplicate layout names with the required warning message', () => {
@@ -68,6 +87,19 @@ describe('Layout Editor Studio Logic', () => {
     assert.equal(created.name, 'Bangla Pro Clone');
     assert.equal(created.isBuiltIn, false);
     assert.notEqual(created.id, target.id);
+  });
+
+  it('deletes an existing layout cleanly and updates active editing & default slots', () => {
+    const base = INITIAL_TALGOL_STATE.layouts;
+    const defaults = {
+      ...INITIAL_TALGOL_STATE.settings.defaultLayouts,
+      phone: base[1].id,
+    };
+    const res = deleteExistingLayout(base, defaults, base[1].id, base[1].id);
+    assert.equal(res.deleted, true);
+    assert.equal(res.layouts.length, base.length - 1);
+    assert.equal(res.nextEditingId, res.layouts[0].id);
+    assert.equal(res.nextDefaults.phone, res.layouts[0].id);
   });
 
   it('assigns default layouts cleanly across all 12 types including synced slots', () => {

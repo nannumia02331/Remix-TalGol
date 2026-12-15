@@ -21,11 +21,13 @@ export type LayoutSubCategory =
   | 'main'
   | 'custom'
   | 'edit'
+  | 'edit_2'
   | 'numpad'
   | 'numpad_bengali'
   | 'symbol_1'
   | 'symbol_2'
   | 'calculator'
+  | 'macro'
   | 'layout_switcher';
 
 export const LONG_PRESS_ACTIONS = [
