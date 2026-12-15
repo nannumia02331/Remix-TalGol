@@ -5,6 +5,7 @@ import {
   DESK_BUDDY_EXTRA_ACTIVITIES,
   isWideGamerBuddy,
   normalizeBuddyId,
+  REALISTIC_BUDDY_IMAGE_MAP,
   resolveBuddyHandKinematics,
 } from '../components/DeskBuddyRenderer';
 import { INITIAL_TALGOL_STATE } from '../data/defaultData';
@@ -15,11 +16,16 @@ import {
 } from './wordSuggestionEngine';
 
 describe('RGB Gamer Desk Buddies, Kinematics & Word Suggestion Cache', () => {
-  it('registers handsome gamer boy, cute gamer girl, and cute gamer cat in DESK_BUDDY_CATALOG', () => {
+  it('registers handsome gamer boy, cute gamer girl, and cute gamer cat in DESK_BUDDY_CATALOG with realistic portraits', () => {
     const ids = DESK_BUDDY_CATALOG.map((c) => c.id);
+    assert.ok(ids.includes('talgol_3d_boy'));
     assert.ok(ids.includes('gamer_boy_rgb'));
     assert.ok(ids.includes('gamer_girl_rgb'));
     assert.ok(ids.includes('gamer_cat_rgb'));
+    assert.equal(REALISTIC_BUDDY_IMAGE_MAP.talgol_3d_boy, '/assets/images/buddy_new_boy_2.png');
+    assert.equal(REALISTIC_BUDDY_IMAGE_MAP.gamer_boy_rgb, '/assets/images/buddy_gamer_boy.png');
+    assert.equal(REALISTIC_BUDDY_IMAGE_MAP.gamer_girl_rgb, '/assets/images/buddy_gamer_girl.png');
+    assert.equal(REALISTIC_BUDDY_IMAGE_MAP.gamer_cat_rgb, '/assets/images/buddy_gamer_cat.png');
     assert.ok(DESK_BUDDY_EXTRA_ACTIVITIES.length >= 37);
   });
 

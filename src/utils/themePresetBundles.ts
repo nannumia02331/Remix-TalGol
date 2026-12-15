@@ -87,6 +87,22 @@ export function moveThemeToCategory(
   return themes.map((t) => (t.id === themeId ? { ...t, category: targetCategory } : t));
 }
 
+export const PANDORA_CLASSIC_MAX_THEMES = 47;
+
+export function enforcePandoraClassicLimit(
+  themes: KeyboardTheme[],
+  limit = PANDORA_CLASSIC_MAX_THEMES
+): KeyboardTheme[] {
+  let classicCount = 0;
+  return themes.filter((theme) => {
+    if (getEffectiveThemeCategory(theme) === 'pandora_classic') {
+      classicCount += 1;
+      return classicCount <= limit;
+    }
+    return true;
+  });
+}
+
 export function filterThemesForTalGolCategory(
   themes: KeyboardTheme[],
   category: string
@@ -99,7 +115,8 @@ export function filterThemesForTalGolCategory(
       return 0;
     });
   }
-  return themes.filter((t) => getEffectiveThemeCategory(t) === category);
+  const matched = themes.filter((t) => getEffectiveThemeCategory(t) === category);
+  return category === 'pandora_classic' ? matched.slice(0, PANDORA_CLASSIC_MAX_THEMES) : matched;
 }
 
 export function applyThemeWithRecommendedBundle(

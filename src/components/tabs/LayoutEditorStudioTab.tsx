@@ -175,7 +175,7 @@ export const LayoutEditorStudioTab: React.FC<LayoutEditorStudioTabProps> = ({
   const [selectedKeyId, setSelectedKeyId] = useState<string | null>(null);
 
   // Top & Bottom SAF Backup/Import settings
-  const [backupFolder, setBackupFolder] = useState<string>('layout/main');
+  const [backupFolder, setBackupFolder] = useState<string>('layout/Bengali');
   const [customFolderName, setCustomFolderName] = useState<string>('');
   const [backupFileName, setBackupFileName] = useState<string>('talgol_layout_backup');
   const [notice, setNotice] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
@@ -287,7 +287,13 @@ export const LayoutEditorStudioTab: React.FC<LayoutEditorStudioTabProps> = ({
     const cat = STUDIO_LAYOUT_CATEGORIES.find(
       (c) => c.id === resolveStudioCategoryId(layout.category, layout.subCategory)
     );
-    if (cat) setBackupFolder(cat.defaultFolder);
+    if (cat) {
+      if (cat.id === 'main' || cat.id === 'custom') {
+        setBackupFolder(layout.languageTag === 'en' ? 'layout/English' : 'layout/Bengali');
+      } else {
+        setBackupFolder(cat.defaultFolder);
+      }
+    }
   };
 
   const mutateLayout = (updater: (layout: KeyboardLayout) => KeyboardLayout) => {
@@ -1168,16 +1174,18 @@ export const LayoutEditorStudioTab: React.FC<LayoutEditorStudioTabProps> = ({
               onChange={(e) => setBackupFolder(e.target.value)}
               className={studioInput('sky')}
             >
-              <option value="layout">TalGol/layout</option>
-              <option value="layout/main">TalGol/layout/main</option>
-              <option value="layout/custom">TalGol/layout/custom</option>
-              <option value="layout/edit">TalGol/layout/edit</option>
-              <option value="layout/numpad">TalGol/layout/numpad</option>
-              <option value="layout/numpad_bengali">TalGol/layout/numpad_bengali</option>
-              <option value="layout/symbol_1">TalGol/layout/symbol_1</option>
-              <option value="layout/symbol_2">TalGol/layout/symbol_2</option>
-              <option value="layout/calculator">TalGol/layout/calculator</option>
-              <option value="layout/layout_switcher">TalGol/layout/layout_switcher</option>
+              <option value="layout/Bengali">TalGol/layout/Bengali</option>
+              <option value="layout/English">TalGol/layout/English</option>
+              <option value="layout/Numpad">TalGol/layout/Numpad</option>
+              <option value="layout/Numpad2">TalGol/layout/Numpad2</option>
+              <option value="layout/Symble">TalGol/layout/Symble</option>
+              <option value="layout/Symble2">TalGol/layout/Symble2</option>
+              <option value="layout/Edit">TalGol/layout/Edit</option>
+              <option value="layout/Edit2">TalGol/layout/Edit2</option>
+              <option value="layout/Calculator">TalGol/layout/Calculator</option>
+              <option value="layout/Phone">TalGol/layout/Phone</option>
+              <option value="layout/Macro">TalGol/layout/Macro</option>
+              <option value="layout/Layout Switcher">TalGol/layout/Layout Switcher</option>
             </select>
           </label>
 

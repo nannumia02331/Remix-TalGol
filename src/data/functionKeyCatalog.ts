@@ -106,15 +106,15 @@ export interface StudioCategoryDef {
 }
 
 export const STUDIO_LAYOUT_CATEGORIES: StudioCategoryDef[] = [
-  { id: 'main', label: 'Main', category: 'custom', subCategory: 'main', defaultFolder: 'layout/main', defaultSlot: 'main' },
-  { id: 'custom', label: 'Custom', category: 'custom', subCategory: 'custom', defaultFolder: 'layout/custom', defaultSlot: 'custom' },
-  { id: 'edit', label: 'Edit', category: 'edit', subCategory: 'edit', defaultFolder: 'layout/edit', defaultSlot: 'edit' },
-  { id: 'numpad', label: 'Numpad', category: 'numpad', subCategory: 'numpad', defaultFolder: 'layout/numpad', defaultSlot: 'numpad' },
-  { id: 'numpad2', label: 'Numpad 2', category: 'numpad', subCategory: 'numpad_bengali', defaultFolder: 'layout/numpad_bengali', defaultSlot: 'numpadBengali' },
-  { id: 'symbol1', label: 'Symbol 1', category: 'symbol', subCategory: 'symbol_1', defaultFolder: 'layout/symbol_1', defaultSlot: 'symbol' },
-  { id: 'symbol2', label: 'Symbol 2', category: 'symbol', subCategory: 'symbol_2', defaultFolder: 'layout/symbol_2', defaultSlot: 'symbol2' },
-  { id: 'calculator', label: 'Calculator', category: 'calculator', subCategory: 'calculator', defaultFolder: 'layout/calculator', defaultSlot: 'calculator' },
-  { id: 'layout_switcher', label: 'Layout Switcher', category: 'phone', subCategory: 'layout_switcher', defaultFolder: 'layout/layout_switcher', defaultSlot: 'layoutSwitcher' },
+  { id: 'main', label: 'Main', category: 'custom', subCategory: 'main', defaultFolder: 'layout/Bengali', defaultSlot: 'main' },
+  { id: 'custom', label: 'Custom', category: 'custom', subCategory: 'custom', defaultFolder: 'layout/Bengali', defaultSlot: 'custom' },
+  { id: 'edit', label: 'Edit', category: 'edit', subCategory: 'edit', defaultFolder: 'layout/Edit', defaultSlot: 'edit' },
+  { id: 'numpad', label: 'Numpad', category: 'numpad', subCategory: 'numpad', defaultFolder: 'layout/Numpad', defaultSlot: 'numpad' },
+  { id: 'numpad2', label: 'Numpad 2', category: 'numpad', subCategory: 'numpad_bengali', defaultFolder: 'layout/Numpad2', defaultSlot: 'numpadBengali' },
+  { id: 'symbol1', label: 'Symbol 1', category: 'symbol', subCategory: 'symbol_1', defaultFolder: 'layout/Symble', defaultSlot: 'symbol' },
+  { id: 'symbol2', label: 'Symbol 2', category: 'symbol', subCategory: 'symbol_2', defaultFolder: 'layout/Symble2', defaultSlot: 'symbol2' },
+  { id: 'calculator', label: 'Calculator', category: 'calculator', subCategory: 'calculator', defaultFolder: 'layout/Calculator', defaultSlot: 'calculator' },
+  { id: 'layout_switcher', label: 'Layout Switcher', category: 'phone', subCategory: 'layout_switcher', defaultFolder: 'layout/Layout Switcher', defaultSlot: 'layoutSwitcher' },
 ];
 
 export function resolveStudioCategoryId(

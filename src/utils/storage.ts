@@ -6,6 +6,7 @@ import {
   READY_THEMES,
 } from '../data/defaultData';
 import { SuggestionToolId, TalGolState } from '../types/keyboard';
+import { enforcePandoraClassicLimit } from './themePresetBundles';
 
 const DB_NAME = 'talgol_keyboard_db';
 const STORE_NAME = 'state_store';
@@ -117,6 +118,12 @@ export function mergeWithDefaults(partial: Partial<TalGolState>): TalGolState {
   const existingThemes = partial.themes?.length ? partial.themes : INITIAL_TALGOL_STATE.themes;
   const existingThemeIds = new Set(existingThemes.map((t) => t.id));
   const missingReadyThemes = READY_THEMES.filter((rt) => !existingThemeIds.has(rt.id));
+  const mergedThemes = enforcePandoraClassicLimit([...missingReadyThemes, ...existingThemes]);
+  const validThemeIdSet = new Set(mergedThemes.map((t) => t.id));
+  const resolvedActiveThemeId =
+    partial.activeThemeId && validThemeIdSet.has(partial.activeThemeId)
+      ? partial.activeThemeId
+      : mergedThemes[0]?.id ?? INITIAL_TALGOL_STATE.activeThemeId;
 
   const existingLayouts = partial.layouts?.length ? partial.layouts : INITIAL_TALGOL_STATE.layouts;
   const existingLayoutIds = new Set(existingLayouts.map((l) => l.id));
@@ -341,7 +348,8 @@ export function mergeWithDefaults(partial: Partial<TalGolState>): TalGolState {
     changeToRules: (partial.changeToRules ?? INITIAL_TALGOL_STATE.changeToRules ?? []).filter(
       (r) => !/^cto-[1-3]$/.test(r.id)
     ),
-    themes: [...missingReadyThemes, ...existingThemes],
+    activeThemeId: resolvedActiveThemeId,
+    themes: mergedThemes,
     customSounds: partial.customSounds ?? INITIAL_TALGOL_STATE.customSounds,
     customFonts: partial.customFonts ?? INITIAL_TALGOL_STATE.customFonts,
     textShortcuts: partial.textShortcuts ?? INITIAL_TALGOL_STATE.textShortcuts,

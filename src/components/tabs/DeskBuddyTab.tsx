@@ -306,16 +306,8 @@ export const DeskBuddyTab: React.FC<DeskBuddyTabProps> = memo(({ state, onUpdate
             <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-cyan-500 to-blue-600 text-white flex items-center justify-center shrink-0 shadow-md">
               <Smile className="w-6 h-6" />
             </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h1 className="text-lg font-bold text-slate-900">Desk Buddy Studio</h1>
-                <span className="px-2 py-0.5 rounded-lg bg-cyan-100 text-cyan-800 text-[10px] font-extrabold uppercase tracking-wider">
-                  3x RGB &amp; Live 3D
-                </span>
-              </div>
-              <p className="text-xs text-slate-500 mt-0.5">
-                প্রতিটি সেকশন আলাদাভাবে Show বা Hide করে সহজে কাস্টমাইজ করুন
-              </p>
+            <div className="flex items-center">
+              <h1 className="text-lg font-bold text-slate-900">Desk Buddy Studio</h1>
             </div>
           </div>
 
@@ -342,10 +334,7 @@ export const DeskBuddyTab: React.FC<DeskBuddyTabProps> = memo(({ state, onUpdate
         </div>
 
         {/* Quick Expand All / Collapse All Bar */}
-        <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-cyan-200/70">
-          <span className="text-[11px] font-semibold text-slate-600">
-            স্বতন্ত্র সেকশন কন্ট্রোল:
-          </span>
+        <div className="flex flex-wrap items-center justify-end gap-2 pt-3 border-t border-cyan-200/70">
           <div className="flex items-center gap-2">
             <button
               type="button"
@@ -381,9 +370,6 @@ export const DeskBuddyTab: React.FC<DeskBuddyTabProps> = memo(({ state, onUpdate
               <h2 className="text-sm font-bold text-slate-900">
                 Buddy Slots ({currentSlots.length}/3)
               </h2>
-              <p className="text-[11px] text-slate-500">
-                সর্বোচ্চ ৩টি বাডি স্লট আলাদা করে অন/অফ ও সিলেক্ট করুন
-              </p>
             </div>
           </div>
           {renderSectionToggle('slots', 'border-sky-200 text-sky-800')}
@@ -391,11 +377,8 @@ export const DeskBuddyTab: React.FC<DeskBuddyTabProps> = memo(({ state, onUpdate
 
         {openSections.slots && (
           <div className="p-4 sm:p-5 border-t border-sky-100 bg-white/75 space-y-4">
-            <div className="flex items-center justify-between gap-3">
-              <span className="text-xs font-semibold text-slate-600">
-                সক্রিয় স্লট সিলেক্ট করে নিচের সেকশনগুলো কাস্টমাইজ করুন
-              </span>
-              {currentSlots.length < 3 && (
+            {currentSlots.length < 3 && (
+              <div className="flex items-center justify-end">
                 <button
                   type="button"
                   onClick={handleAddSlot}
@@ -404,8 +387,8 @@ export const DeskBuddyTab: React.FC<DeskBuddyTabProps> = memo(({ state, onUpdate
                   <Plus className="w-3.5 h-3.5" />
                   <span>Add Buddy Slot ({currentSlots.length}/3)</span>
                 </button>
-              )}
-            </div>
+              </div>
+            )}
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               {currentSlots.map((slot, index) => {
@@ -490,9 +473,6 @@ export const DeskBuddyTab: React.FC<DeskBuddyTabProps> = memo(({ state, onUpdate
                         <div className="text-xs font-bold text-slate-900 truncate">
                           {catalogItem?.bnTitle ?? 'Desk Buddy'}
                         </div>
-                        <div className="text-[10px] text-slate-500 truncate mt-0.5">
-                          {catalogItem?.badge}
-                        </div>
                       </div>
                     </div>
                   </div>
@@ -519,9 +499,6 @@ export const DeskBuddyTab: React.FC<DeskBuddyTabProps> = memo(({ state, onUpdate
               <h2 className="text-sm font-bold text-slate-900">
                 Live Interactive Simulator (Slot {activeSlotIdx + 1})
               </h2>
-              <p className="text-[11px] text-slate-500">
-                কী পজিশন (বাম/মাঝ/ডান), হাতের মুভমেন্ট ও কী-রিয়্যাকশন লাইভ টেস্ট করুন
-              </p>
             </div>
           </div>
           {renderSectionToggle('simulator', 'border-cyan-200 text-cyan-800')}
@@ -710,9 +687,6 @@ export const DeskBuddyTab: React.FC<DeskBuddyTabProps> = memo(({ state, onUpdate
               <h2 className="text-sm font-bold text-slate-900">
                 Choose Character (Slot {activeSlotIdx + 1})
               </h2>
-              <p className="text-[11px] text-slate-500">
-                হ্যান্ডসাম গেমার বয়, কিউট গেমার গার্ল, কিউট ক্যাট ও TalGol বয় বাছাই করুন
-              </p>
             </div>
           </div>
           {renderSectionToggle('character', 'border-violet-200 text-violet-800')}
@@ -766,7 +740,6 @@ export const DeskBuddyTab: React.FC<DeskBuddyTabProps> = memo(({ state, onUpdate
                         )}
                       </div>
                       <div className="text-xs font-bold text-slate-900">{cat.bnTitle}</div>
-                      <p className="text-[11px] text-slate-500 mt-1 leading-snug">{cat.bnDesc}</p>
                     </div>
 
                     <div className="mt-3 pt-2 border-t border-slate-100 flex items-center justify-center overflow-hidden">
@@ -805,9 +778,6 @@ export const DeskBuddyTab: React.FC<DeskBuddyTabProps> = memo(({ state, onUpdate
               <h2 className="text-sm font-bold text-slate-900">
                 পোশাক, টুপি ও সানগ্লাস (Slot {activeSlotIdx + 1})
               </h2>
-              <p className="text-[11px] text-slate-500">
-                পোশাক, হ্যাট, চশমা ও গ্লো কালার কাস্টমাইজ করুন
-              </p>
             </div>
           </div>
           {renderSectionToggle('customization', 'border-amber-200 text-amber-800')}
@@ -965,9 +935,6 @@ export const DeskBuddyTab: React.FC<DeskBuddyTabProps> = memo(({ state, onUpdate
                   {selectedActivities.length} টি সিলেক্টেড
                 </span>
               </div>
-              <p className="text-[11px] text-slate-500">
-                টাইপিংয়ের ফাঁকে বাডি যেসব ৩৭টি মজার অ্যাক্টিভিটি করবে সেগুলো নিয়ন্ত্রণ করুন
-              </p>
             </div>
           </div>
           {renderSectionToggle('activities', 'border-indigo-200 text-indigo-800')}
@@ -1128,9 +1095,6 @@ export const DeskBuddyTab: React.FC<DeskBuddyTabProps> = memo(({ state, onUpdate
               <h2 className="text-sm sm:text-base font-bold text-slate-900">
                 Buddy Settings &amp; Size
               </h2>
-              <p className="text-[11px] text-slate-500">
-                সাউন্ড ইফেক্ট, অ্যানিমেশন স্পিড, সাইজ স্কেল, প্রস্থ ও উচ্চতা
-              </p>
             </div>
           </div>
           {renderSectionToggle('settings', 'border-teal-200 text-teal-800')}
@@ -1293,9 +1257,6 @@ export const DeskBuddyTab: React.FC<DeskBuddyTabProps> = memo(({ state, onUpdate
               <h2 className="text-sm sm:text-base font-bold text-slate-900">
                 Position &amp; Placement Controls
               </h2>
-              <p className="text-[11px] text-slate-500">
-                কিবোর্ডের উপরে না সাজেশন বারের ভেতরে — কোথায় বসবে ঠিক করুন
-              </p>
             </div>
           </div>
           {renderSectionToggle('placement', 'border-emerald-200 text-emerald-800')}

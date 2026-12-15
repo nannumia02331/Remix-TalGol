@@ -5,10 +5,12 @@ import { SUGGESTION_BAR_THEMES, resolveSuggestionBarVisuals } from '../data/sugg
 import { mergeWithDefaults } from './storage';
 import {
   applyThemeWithRecommendedBundle,
+  enforcePandoraClassicLimit,
   filterThemesForTalGolCategory,
   getEffectiveThemeCategory,
   getNaturePrismaticRimPalette,
   moveThemeToCategory,
+  PANDORA_CLASSIC_MAX_THEMES,
 } from './themePresetBundles';
 
 describe('Nature Dewdrop Crystal Theme & Dual Top Bar Bundle', () => {
@@ -127,5 +129,25 @@ describe('Nature Dewdrop Crystal Theme & Dual Top Bar Bundle', () => {
     const movedNatureOut = moveThemeToCategory(movedToTrending, 'theme-nature-dewdrop-crystal', '3d_glassy');
     assert.ok(filterThemesForTalGolCategory(movedNatureOut, '3d_glassy').some((t) => t.id === 'theme-nature-dewdrop-crystal'));
     assert.ok(!filterThemesForTalGolCategory(movedNatureOut, 'nature').some((t) => t.id === 'theme-nature-dewdrop-crystal'));
+  });
+
+  it('keeps only the first 47 themes in Pandora classic and removes excess themes in that category', () => {
+    assert.equal(PANDORA_CLASSIC_MAX_THEMES, 47);
+    const extras = Array.from({ length: 15 }, (_, i) => ({
+      ...READY_THEMES[0],
+      id: `extra-classic-${i + 1}`,
+      name: `Extra Classic ${i + 1}`,
+      category: 'pandora_classic',
+    }));
+    const oversized = [...READY_THEMES, ...extras];
+    const trimmed = enforcePandoraClassicLimit(oversized);
+    const classicAfter = filterThemesForTalGolCategory(trimmed, 'pandora_classic');
+    assert.equal(classicAfter.length, 47);
+    assert.ok(!trimmed.some((t) => t.id === 'extra-classic-15'));
+    assert.ok(trimmed.some((t) => t.id === 'theme-nature-dewdrop-crystal'));
+
+    const merged = mergeWithDefaults({ themes: oversized, activeThemeId: 'extra-classic-15' });
+    assert.equal(filterThemesForTalGolCategory(merged.themes, 'pandora_classic').length, 47);
+    assert.ok(merged.themes.some((t) => t.id === merged.activeThemeId));
   });
 });

@@ -175,7 +175,7 @@ export const ThemeEditorStudioTab: React.FC<ThemeEditorStudioTabProps> = ({
   const [banner, setBanner] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
   // Backup/Import SAF settings
-  const [backupFolder, setBackupFolder] = useState<string>('theme');
+  const [backupFolder, setBackupFolder] = useState<string>('backup/theme');
   const [customFolderName, setCustomFolderName] = useState<string>('');
   const [backupFileName, setBackupFileName] = useState<string>(() =>
     sanitizeSlug(activeTheme.name, 'talgol_theme')
@@ -344,7 +344,7 @@ export const ThemeEditorStudioTab: React.FC<ThemeEditorStudioTabProps> = ({
 
   // ======================== Top SAF Backup & Import ========================
   const resolvedFolderPath = customFolderName.trim()
-    ? `theme/${sanitizeSlug(customFolderName, 'custom')}`
+    ? `backup/theme/${sanitizeSlug(customFolderName, 'custom')}`
     : backupFolder;
 
   const handleSafBackup = async () => {
@@ -871,9 +871,7 @@ export const ThemeEditorStudioTab: React.FC<ThemeEditorStudioTabProps> = ({
               onChange={(e) => setBackupFolder(e.target.value)}
               className={themeInput('sky')}
             >
-              <option value="theme">TalGol/theme</option>
-              <option value="theme/custom">TalGol/theme/custom</option>
-              <option value="theme/playstore">TalGol/theme/playstore</option>
+              <option value="backup/theme">TalGol/backup/theme</option>
             </select>
           </label>
 

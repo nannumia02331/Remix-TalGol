@@ -1,4 +1,4 @@
-import React, { memo, useMemo, useRef, useState } from 'react';
+import React, { memo, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowRightLeft,
   Check,
@@ -28,9 +28,11 @@ import { parseExternalPlayStoreTheme } from '../../utils/playStoreThemeBridge';
 import { downloadJsonFile } from '../../utils/storage';
 import {
   applyThemeWithRecommendedBundle,
+  enforcePandoraClassicLimit,
   filterThemesForTalGolCategory,
   getEffectiveThemeCategory,
   moveThemeToCategory,
+  PANDORA_CLASSIC_MAX_THEMES,
 } from '../../utils/themePresetBundles';
 import {
   DewdropClipboardBubbleSvg,
@@ -366,22 +368,48 @@ export const TalGolThemesTab: React.FC<TalGolThemesTabProps> = memo(({
     [state.themes, previewThemeId, activeTheme]
   );
 
+  const pandoraClassicThemes = useMemo(
+    () => filterThemesForTalGolCategory(state.themes, 'pandora_classic'),
+    [state.themes]
+  );
+
+  useEffect(() => {
+    const rawClassicCount = state.themes.filter(
+      (t) => getEffectiveThemeCategory(t) === 'pandora_classic'
+    ).length;
+    if (rawClassicCount > PANDORA_CLASSIC_MAX_THEMES) {
+      onUpdateState((prev) => {
+        const trimmed = enforcePandoraClassicLimit(prev.themes, PANDORA_CLASSIC_MAX_THEMES);
+        const stillHasActive = trimmed.some((t) => t.id === prev.activeThemeId);
+        return {
+          ...prev,
+          themes: trimmed,
+          activeThemeId: stillHasActive ? prev.activeThemeId : trimmed[0]?.id ?? prev.activeThemeId,
+        };
+      });
+    }
+  }, [state.themes, onUpdateState]);
+
   const filteredClassicThemes = useMemo(() => {
-    if (subFilter === 'ready') return state.themes.filter((t) => t.source === 'ready');
+    if (subFilter === 'ready') {
+      return pandoraClassicThemes.filter((t) => t.source === 'ready');
+    }
     if (subFilter === 'schemes') {
-      return state.themes.filter(
+      return pandoraClassicThemes.filter(
         (t) =>
           t.id === 'theme-scheme-1' ||
           t.id === 'theme-scheme-2' ||
           t.name.toLowerCase().startsWith('scheme')
       );
     }
-    if (subFilter === 'favorites') return state.themes.filter((t) => t.isFavorite);
-    if (subFilter === 'custom') {
-      return state.themes.filter((t) => t.source === 'custom' || t.source === 'playstore');
+    if (subFilter === 'favorites') {
+      return pandoraClassicThemes.filter((t) => t.isFavorite);
     }
-    return state.themes;
-  }, [state.themes, subFilter]);
+    if (subFilter === 'custom') {
+      return pandoraClassicThemes.filter((t) => t.source === 'custom' || t.source === 'playstore');
+    }
+    return pandoraClassicThemes;
+  }, [pandoraClassicThemes, subFilter]);
 
   const natureThemes = useMemo(
     () => filterThemesForTalGolCategory(state.themes, 'nature'),
@@ -659,10 +687,7 @@ export const TalGolThemesTab: React.FC<TalGolThemesTabProps> = memo(({
         <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1 pt-1 border-t border-slate-100">
           {TALGOL_THEME_CATEGORIES.map((cat) => {
             const active = selectedCategory === cat.id;
-            const catCount =
-              cat.id === 'pandora_classic'
-                ? state.themes.length
-                : categoryCounts[cat.id] ?? 0;
+            const catCount = categoryCounts[cat.id] ?? 0;
             return (
               <button
                 key={cat.id}
@@ -754,7 +779,7 @@ export const TalGolThemesTab: React.FC<TalGolThemesTabProps> = memo(({
             <div className="flex items-center gap-1 p-1 bg-slate-100 rounded-xl overflow-x-auto no-scrollbar">
               {(
                 [
-                  { id: 'all', label: `All (${state.themes.length})` },
+                  { id: 'all', label: `All (${pandoraClassicThemes.length})` },
                   { id: 'ready', label: 'Ready Themes' },
                   { id: 'schemes', label: 'Saved Schemes' },
                   { id: 'favorites', label: 'Favorites' },

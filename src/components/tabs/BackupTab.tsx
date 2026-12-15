@@ -660,6 +660,7 @@ export const BackupTab: React.FC<BackupTabProps> = ({ state, onUpdateState }) =>
 
         {/* Row 3: Layout Backup & Import (Soft Light Sky Blue) */}
         <div className="bg-sky-50/35 border border-sky-200/60 rounded-2xl p-4 sm:p-5 space-y-3 shadow-xs">
+          <h3 className="text-sm font-bold text-sky-950 tracking-tight">Layout</h3>
           <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-center">
             <div className="sm:col-span-6 flex items-center gap-3">
               <span className="w-6 h-6 rounded-lg bg-sky-600 text-white text-xs font-bold font-mono-tabular flex items-center justify-center shrink-0">
@@ -747,6 +748,7 @@ export const BackupTab: React.FC<BackupTabProps> = ({ state, onUpdateState }) =>
 
         {/* Row 4: Theme Backup & Import (Soft Light Violet) */}
         <div className="bg-purple-50/35 border border-purple-200/60 rounded-2xl p-4 sm:p-5 space-y-3 shadow-xs">
+          <h3 className="text-sm font-bold text-purple-950 tracking-tight">Theme</h3>
           <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-center">
             <div className="sm:col-span-6 flex items-center gap-3">
               <span className="w-6 h-6 rounded-lg bg-purple-600 text-white text-xs font-bold font-mono-tabular flex items-center justify-center shrink-0">
