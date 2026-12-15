@@ -6,8 +6,8 @@ export type DefaultLayoutTypeId =
   | 'english'
   | 'numpad'
   | 'numpad2'
-  | 'symble'
-  | 'symble2'
+  | 'symbol'
+  | 'symbol2'
   | 'edit'
   | 'edit2'
   | 'phone'
@@ -78,8 +78,8 @@ export const DEFAULT_LAYOUT_TYPE_OPTIONS: DefaultLayoutTypeOption[] = [
     badgeText: '১২৩',
   },
   {
-    id: 'symble',
-    label: 'Symble',
+    id: 'symbol',
+    label: 'Symbol',
     slotKey: 'symbol',
     category: 'symbol',
     subCategory: 'symbol_1',
@@ -89,8 +89,8 @@ export const DEFAULT_LAYOUT_TYPE_OPTIONS: DefaultLayoutTypeOption[] = [
     badgeText: '?123',
   },
   {
-    id: 'symble2',
-    label: 'Symble2',
+    id: 'symbol2',
+    label: 'Symbol2',
     slotKey: 'symbol2',
     category: 'symbol',
     subCategory: 'symbol_2',
@@ -362,3 +362,115 @@ export function parseImportedLayoutsJson(
     return { ok: false, error: 'JSON ফাইল পড়া যায়নি' };
   }
 }
+
+export type IconStyleLayoutFilterGroup = 'all' | 'main' | 'numeric' | 'symbolic' | 'utility';
+
+export interface IconStyleDefaultLayoutMeta {
+  typeId: DefaultLayoutTypeId;
+  filterGroup: Exclude<IconStyleLayoutFilterGroup, 'all'>;
+  gradientClass: string;
+  rowSurfaceClass: string;
+}
+
+export const ICON_STYLE_DEFAULT_LAYOUT_ORDER: IconStyleDefaultLayoutMeta[] = [
+  {
+    typeId: 'bengali',
+    filterGroup: 'main',
+    gradientClass: 'from-emerald-400 via-green-500 to-emerald-600 shadow-emerald-500/35',
+    rowSurfaceClass:
+      'bg-gradient-to-r from-emerald-50/95 via-lime-50/90 to-green-50/95 border-emerald-300/90 hover:border-emerald-400',
+  },
+  {
+    typeId: 'english',
+    filterGroup: 'main',
+    gradientClass: 'from-sky-400 via-blue-500 to-indigo-600 shadow-blue-500/35',
+    rowSurfaceClass:
+      'bg-gradient-to-r from-sky-50/95 via-blue-50/90 to-indigo-50/95 border-sky-200/90 hover:border-sky-400',
+  },
+  {
+    typeId: 'numpad',
+    filterGroup: 'numeric',
+    gradientClass: 'from-amber-400 via-orange-400 to-orange-500 shadow-amber-500/35',
+    rowSurfaceClass:
+      'bg-gradient-to-r from-amber-50/95 via-yellow-50/90 to-orange-50/95 border-amber-200/90 hover:border-amber-400',
+  },
+  {
+    typeId: 'numpad2',
+    filterGroup: 'numeric',
+    gradientClass: 'from-orange-400 via-red-500 to-rose-600 shadow-orange-500/35',
+    rowSurfaceClass:
+      'bg-gradient-to-r from-orange-50/95 via-rose-50/90 to-amber-50/95 border-orange-200/90 hover:border-orange-400',
+  },
+  {
+    typeId: 'symbol',
+    filterGroup: 'symbolic',
+    gradientClass: 'from-violet-500 via-purple-600 to-indigo-700 shadow-violet-500/35',
+    rowSurfaceClass:
+      'bg-gradient-to-r from-violet-50/95 via-purple-50/90 to-indigo-50/95 border-violet-200/90 hover:border-violet-400',
+  },
+  {
+    typeId: 'symbol2',
+    filterGroup: 'symbolic',
+    gradientClass: 'from-cyan-400 via-sky-500 to-blue-600 shadow-sky-500/35',
+    rowSurfaceClass:
+      'bg-gradient-to-r from-cyan-50/95 via-sky-50/90 to-blue-50/95 border-cyan-200/90 hover:border-cyan-400',
+  },
+  {
+    typeId: 'edit',
+    filterGroup: 'utility',
+    gradientClass: 'from-emerald-400 via-green-500 to-teal-600 shadow-green-500/35',
+    rowSurfaceClass:
+      'bg-gradient-to-r from-emerald-50/95 via-teal-50/90 to-green-50/95 border-emerald-200/90 hover:border-emerald-400',
+  },
+  {
+    typeId: 'edit2',
+    filterGroup: 'utility',
+    gradientClass: 'from-pink-400 via-fuchsia-500 to-rose-600 shadow-fuchsia-500/35',
+    rowSurfaceClass:
+      'bg-gradient-to-r from-pink-50/95 via-fuchsia-50/90 to-rose-50/95 border-pink-200/90 hover:border-pink-400',
+  },
+  {
+    typeId: 'calculator',
+    filterGroup: 'numeric',
+    gradientClass: 'from-cyan-400 via-teal-500 to-sky-600 shadow-teal-500/35',
+    rowSurfaceClass:
+      'bg-gradient-to-r from-cyan-50/95 via-teal-50/90 to-sky-50/95 border-teal-200/90 hover:border-teal-400',
+  },
+  {
+    typeId: 'phone',
+    filterGroup: 'numeric',
+    gradientClass: 'from-lime-400 via-green-500 to-emerald-600 shadow-green-500/35',
+    rowSurfaceClass:
+      'bg-gradient-to-r from-lime-50/95 via-green-50/90 to-emerald-50/95 border-lime-200/90 hover:border-green-400',
+  },
+  {
+    typeId: 'macro',
+    filterGroup: 'utility',
+    gradientClass: 'from-rose-400 via-pink-500 to-fuchsia-600 shadow-rose-500/35',
+    rowSurfaceClass:
+      'bg-gradient-to-r from-rose-50/95 via-pink-50/90 to-fuchsia-50/95 border-rose-200/90 hover:border-rose-400',
+  },
+  {
+    typeId: 'layout_switcher',
+    filterGroup: 'utility',
+    gradientClass: 'from-indigo-500 via-violet-600 to-blue-700 shadow-indigo-500/35',
+    rowSurfaceClass:
+      'bg-gradient-to-r from-indigo-50/95 via-blue-50/90 to-violet-50/95 border-indigo-200/90 hover:border-indigo-400',
+  },
+];
+
+export function resolveAssignedDefaultLayout(
+  layouts: KeyboardLayout[],
+  defaultLayouts: DefaultLayoutAssignments,
+  typeId: DefaultLayoutTypeId
+): { option: DefaultLayoutTypeOption; layout: KeyboardLayout | undefined } {
+  const option =
+    DEFAULT_LAYOUT_TYPE_OPTIONS.find((opt) => opt.id === typeId) ??
+    DEFAULT_LAYOUT_TYPE_OPTIONS[0];
+  const assignedId =
+    defaultLayouts[option.slotKey] ??
+    (option.syncSlotKey ? defaultLayouts[option.syncSlotKey] : undefined);
+  const layout = layouts.find((l) => l.id === assignedId) ?? layouts[0];
+  return { option, layout };
+}
+

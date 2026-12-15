@@ -1,7 +1,10 @@
 import React, { useState } from 'react';
 import {
   ArrowRight,
+  Check,
+  CheckCircle2,
   ChevronDown,
+  ChevronRight,
   ChevronUp,
   LayoutGrid,
   Plus,
@@ -11,8 +14,17 @@ import {
   Smartphone,
   Sparkles,
   Trash2,
+  X,
 } from 'lucide-react';
 import { ChangeToRule, KeyCombinationRule, LayoutCategory, TalGolState } from '../../types/keyboard';
+import {
+  applyDefaultLayoutAssignment,
+  DefaultLayoutTypeId,
+  ICON_STYLE_DEFAULT_LAYOUT_ORDER,
+  IconStyleLayoutFilterGroup,
+  resolveAssignedDefaultLayout,
+  resolveLayoutTypeOption,
+} from '../../utils/layoutStudioLogic';
 import { ExtraRowsSettingsSection } from './ExtraRowsSettingsSection';
 import { KeyboardGestureSection } from './KeyboardGestureSection';
 import { SuggestionBarOrderAndEmojiSection } from './SuggestionBarOrderAndEmojiSection';
@@ -29,9 +41,143 @@ interface SettingsTabProps {
 type SettingsSectionId =
   | 'ime'
   | 'default_layouts'
+  | 'icon_style_default_layout'
   | 'typing_mode'
   | 'key_rules'
   | 'reset_studio';
+
+const IconStyleSquircleGlyph: React.FC<{ typeId: DefaultLayoutTypeId }> = ({ typeId }) => {
+  switch (typeId) {
+    case 'bengali':
+      return (
+        <div className="flex flex-col items-center justify-center leading-none">
+          <span className="text-[19px] font-black tracking-tight -mb-0.5">ক</span>
+          <svg viewBox="0 0 28 14" className="w-6 h-3 fill-white/95">
+            <rect x="1" y="2" width="26" height="10" rx="2.5" fill="none" stroke="currentColor" strokeWidth="2" />
+            <rect x="4" y="4.5" width="3" height="2" rx="0.6" />
+            <rect x="8.5" y="4.5" width="3" height="2" rx="0.6" />
+            <rect x="13" y="4.5" width="3" height="2" rx="0.6" />
+            <rect x="17.5" y="4.5" width="3" height="2" rx="0.6" />
+            <rect x="21.5" y="4.5" width="2.5" height="2" rx="0.6" />
+            <rect x="7" y="8" width="14" height="2" rx="0.8" />
+          </svg>
+        </div>
+      );
+    case 'english':
+      return (
+        <div className="flex flex-col items-center justify-center leading-none">
+          <span className="text-[15px] font-black tracking-tight mb-0.5">Aa</span>
+          <svg viewBox="0 0 28 14" className="w-6 h-3 fill-white/95">
+            <rect x="1" y="2" width="26" height="10" rx="2.5" fill="none" stroke="currentColor" strokeWidth="2" />
+            <rect x="4" y="4.5" width="3" height="2" rx="0.6" />
+            <rect x="8.5" y="4.5" width="3" height="2" rx="0.6" />
+            <rect x="13" y="4.5" width="3" height="2" rx="0.6" />
+            <rect x="17.5" y="4.5" width="3" height="2" rx="0.6" />
+            <rect x="21.5" y="4.5" width="2.5" height="2" rx="0.6" />
+            <rect x="7" y="8" width="14" height="2" rx="0.8" />
+          </svg>
+        </div>
+      );
+    case 'numpad':
+      return (
+        <div className="flex flex-col items-center justify-center gap-0.5 leading-none">
+          <div className="flex gap-1">
+            <span className="w-4 h-4 rounded bg-white text-orange-600 text-[10px] font-black flex items-center justify-center shadow-xs">1</span>
+            <span className="w-4 h-4 rounded bg-white text-orange-600 text-[10px] font-black flex items-center justify-center shadow-xs">2</span>
+          </div>
+          <span className="w-4 h-4 rounded bg-white text-orange-600 text-[10px] font-black flex items-center justify-center shadow-xs">3</span>
+        </div>
+      );
+    case 'numpad2':
+      return (
+        <div className="flex flex-col items-center justify-center gap-0.5 leading-none">
+          <div className="flex gap-1">
+            <span className="w-4 h-4 rounded bg-white text-rose-600 text-[10px] font-black flex items-center justify-center shadow-xs">7</span>
+            <span className="w-4 h-4 rounded bg-white text-rose-600 text-[10px] font-black flex items-center justify-center shadow-xs">8</span>
+          </div>
+          <span className="w-4 h-4 rounded bg-white text-rose-600 text-[10px] font-black flex items-center justify-center shadow-xs">9</span>
+        </div>
+      );
+    case 'symbol':
+      return (
+        <div className="flex flex-col items-center justify-center leading-none">
+          <span className="text-[11px] font-black tracking-tight mb-0.5">@#$</span>
+          <svg viewBox="0 0 28 14" className="w-6 h-3 fill-white/95">
+            <rect x="1" y="2" width="26" height="10" rx="2.5" fill="none" stroke="currentColor" strokeWidth="2" />
+            <rect x="5" y="5" width="3" height="2" rx="0.5" />
+            <rect x="10" y="5" width="3" height="2" rx="0.5" />
+            <rect x="15" y="5" width="3" height="2" rx="0.5" />
+            <rect x="20" y="5" width="3" height="2" rx="0.5" />
+            <rect x="8" y="8.2" width="12" height="1.8" rx="0.8" />
+          </svg>
+        </div>
+      );
+    case 'symbol2':
+      return (
+        <div className="flex flex-col items-center justify-center leading-none">
+          <span className="text-[11px] font-black tracking-tight mb-0.5">&amp;*%</span>
+          <svg viewBox="0 0 28 14" className="w-6 h-3 fill-white/95">
+            <rect x="1" y="2" width="26" height="10" rx="2.5" fill="none" stroke="currentColor" strokeWidth="2" />
+            <rect x="5" y="5" width="3" height="2" rx="0.5" />
+            <rect x="10" y="5" width="3" height="2" rx="0.5" />
+            <rect x="15" y="5" width="3" height="2" rx="0.5" />
+            <rect x="20" y="5" width="3" height="2" rx="0.5" />
+            <rect x="8" y="8.2" width="12" height="1.8" rx="0.8" />
+          </svg>
+        </div>
+      );
+    case 'edit':
+      return (
+        <svg viewBox="0 0 24 24" className="w-7 h-7 stroke-white fill-none" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M12 3v18M3 12h18" />
+          <path d="M9 6l3-3 3 3M9 18l3 3 3-3M6 9l-3 3 3 3M18 9l3 3-3 3" />
+        </svg>
+      );
+    case 'edit2':
+      return (
+        <svg viewBox="0 0 24 24" className="w-7 h-7 stroke-white fill-none" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+          <rect x="6" y="4" width="10" height="14" rx="2" />
+          <path d="M9 4h4v2H9z" />
+          <rect x="12" y="11" width="7" height="8" rx="1.5" strokeDasharray="2 2" fill="rgba(255,255,255,0.2)" />
+        </svg>
+      );
+    case 'calculator':
+      return (
+        <div className="grid grid-cols-2 gap-x-2 gap-y-0.5 text-[14px] font-black leading-none">
+          <span>÷</span>
+          <span>×</span>
+          <span>+</span>
+          <span>=</span>
+        </div>
+      );
+    case 'phone':
+      return (
+        <svg viewBox="0 0 24 24" className="w-7 h-7 fill-white">
+          <path d="M6.6 10.8a15.3 15.3 0 006.6 6.6l2.2-2.2a1 1 0 011-.24c1.1.36 2.3.56 3.6.56a1 1 0 011 1V20a1 1 0 01-1 1C10.6 21 3 13.4 3 4a1 1 0 011-1h3.5a1 1 0 011 1c0 1.3.2 2.5.56 3.6a1 1 0 01-.25 1l-2.2 2.2z" />
+          <circle cx="15.5" cy="5.5" r="1" />
+          <circle cx="18.5" cy="5.5" r="1" />
+          <circle cx="18.5" cy="8.5" r="1" />
+        </svg>
+      );
+    case 'macro':
+      return (
+        <svg viewBox="0 0 24 24" className="w-7 h-7 fill-white">
+          <path d="M11 3L5 13h5l-1 8 7-11h-5l0-7z" />
+          <rect x="15.5" y="13" width="5.5" height="2" rx="1" />
+          <rect x="14.5" y="16.5" width="6.5" height="2" rx="1" />
+          <rect x="16.5" y="20" width="4.5" height="2" rx="1" />
+        </svg>
+      );
+    case 'layout_switcher':
+    default:
+      return (
+        <svg viewBox="0 0 24 24" className="w-7 h-7 stroke-white fill-none" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M4 9h14l-3.5-3.5" />
+          <path d="M20 15H6l3.5 3.5" />
+        </svg>
+      );
+  }
+};
 
 export const SettingsTab: React.FC<SettingsTabProps> = ({
   state,
@@ -45,6 +191,7 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
   const [openSections, setOpenSections] = useState<Record<SettingsSectionId, boolean>>({
     ime: true,
     default_layouts: false,
+    icon_style_default_layout: false,
     typing_mode: false,
     key_rules: false,
     reset_studio: false,
@@ -53,6 +200,10 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
   const toggleSection = (id: SettingsSectionId) => {
     setOpenSections((prev) => ({ ...prev, [id]: !prev[id] }));
   };
+
+  const [iconStyleFilter, setIconStyleFilter] = useState<IconStyleLayoutFilterGroup>('all');
+  const [activeIconStyleTypeId, setActiveIconStyleTypeId] =
+    useState<DefaultLayoutTypeId | null>(null);
 
   const [selectedLayoutId, setSelectedLayoutId] = useState<string>(
     activePreviewLayoutId || settings.defaultLayouts.main
@@ -328,18 +479,11 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
         {openSections.default_layouts && (
           <div className="p-4 sm:p-6 border-t border-indigo-100 bg-white/75">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-              {categoryLabels.map(({ key, syncKey, title, categoryFilter, cardClass, labelClass, selectClass }) => {
+              {categoryLabels.map(({ key, syncKey, title, cardClass, labelClass, selectClass }) => {
                 const currentAssignedId =
                   settings.defaultLayouts[key] ??
                   (syncKey ? settings.defaultLayouts[syncKey] : undefined);
-                const matching = state.layouts.filter(
-                  (l) =>
-                    !categoryFilter ||
-                    l.category === categoryFilter ||
-                    l.category === 'custom' ||
-                    l.id === currentAssignedId
-                );
-                const resolvedVal = currentAssignedId ?? matching[0]?.id ?? '';
+                const resolvedVal = currentAssignedId ?? state.layouts[0]?.id ?? '';
                 return (
                   <label key={key} className={`block rounded-xl border p-3.5 ${cardClass}`}>
                     <span className={`text-xs font-bold block mb-1.5 ${labelClass}`}>{title}</span>
@@ -354,13 +498,119 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
                       }}
                       className={`w-full rounded-xl border bg-white px-3 py-2 text-sm text-slate-900 focus:outline-none ${selectClass}`}
                     >
-                      {matching.map((lay) => (
+                      {state.layouts.map((lay) => (
                         <option key={lay.id} value={lay.id}>
-                          {lay.name} ({lay.category})
+                          {lay.name} ({resolveLayoutTypeOption(lay).label})
                         </option>
                       ))}
                     </select>
                   </label>
+                );
+              })}
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Icon style default layout */}
+      <div className="bg-purple-50/45 border border-purple-200 rounded-2xl shadow-xs overflow-hidden transition-all">
+        <button
+          type="button"
+          onClick={() => toggleSection('icon_style_default_layout')}
+          className="w-full p-4 sm:p-5 flex items-center justify-between gap-3 text-left bg-gradient-to-r from-purple-50/90 to-white hover:bg-purple-50 transition-colors"
+        >
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-purple-500 to-fuchsia-600 text-white flex items-center justify-center shrink-0 shadow-sm">
+              <LayoutGrid className="w-5 h-5" />
+            </div>
+            <h2 className="text-sm sm:text-base font-bold text-slate-900">
+              Icon style default layout
+            </h2>
+          </div>
+          <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white/80 border border-purple-200/80 text-purple-800 text-[11px] font-semibold shrink-0">
+            <span>{openSections.icon_style_default_layout ? 'Hide' : 'Show'}</span>
+            {openSections.icon_style_default_layout ? (
+              <ChevronUp className="w-4 h-4" />
+            ) : (
+              <ChevronDown className="w-4 h-4" />
+            )}
+          </div>
+        </button>
+
+        {openSections.icon_style_default_layout && (
+          <div className="p-4 sm:p-6 border-t border-purple-100 bg-white/75 space-y-3.5">
+            {/* Category Filter Row: All, Main, Numeric, Symbolic, Utility */}
+            <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5">
+              {(
+                [
+                  { id: 'all', label: `All (${ICON_STYLE_DEFAULT_LAYOUT_ORDER.length})` },
+                  { id: 'main', label: 'Main' },
+                  { id: 'numeric', label: 'Numeric' },
+                  { id: 'symbolic', label: 'Symbolic' },
+                  { id: 'utility', label: 'Utility' },
+                ] as const
+              ).map((tab) => {
+                const selected = iconStyleFilter === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => setIconStyleFilter(tab.id)}
+                    className={`shrink-0 whitespace-nowrap px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all border ${
+                      selected
+                        ? 'bg-gradient-to-r from-blue-600 via-indigo-600 to-violet-600 text-white border-indigo-400/60 shadow-[0_3px_10px_rgba(79,70,229,0.28)]'
+                        : 'bg-white text-slate-700 border-indigo-200/75 hover:bg-indigo-50/70 shadow-xs'
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* 12 Reference-Style Icon Default Layout Cards */}
+            <div className="space-y-2.5" data-testid="icon-style-default-layout-list">
+              {ICON_STYLE_DEFAULT_LAYOUT_ORDER.filter(
+                (meta) => iconStyleFilter === 'all' || meta.filterGroup === iconStyleFilter
+              ).map((meta) => {
+                const { option, layout } = resolveAssignedDefaultLayout(
+                  state.layouts,
+                  settings.defaultLayouts,
+                  meta.typeId
+                );
+                const isPreviewActive = Boolean(layout && layout.id === activePreviewLayoutId);
+                return (
+                  <button
+                    key={meta.typeId}
+                    type="button"
+                    data-testid={`icon-style-card-${meta.typeId}`}
+                    onClick={() => setActiveIconStyleTypeId(meta.typeId)}
+                    className={`w-full text-left rounded-2xl border p-2.5 sm:p-3 flex items-center justify-between gap-3 transition-all shadow-[0_3px_12px_rgba(15,23,42,0.05)] hover:shadow-md active:scale-[0.995] ${meta.rowSurfaceClass}`}
+                  >
+                    <div className="flex items-center gap-3.5 min-w-0 flex-1">
+                      <div
+                        className={`w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-gradient-to-br ${meta.gradientClass} text-white flex items-center justify-center shrink-0 shadow-[0_6px_14px_rgba(30,41,59,0.22),inset_0_1.5px_2px_rgba(255,255,255,0.65)]`}
+                      >
+                        <IconStyleSquircleGlyph typeId={meta.typeId} />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <div className="text-sm sm:text-base font-extrabold text-slate-900 truncate">
+                          {option.label}
+                        </div>
+                        <div className="text-xs sm:text-sm font-semibold text-indigo-800/90 truncate mt-0.5">
+                          {layout?.name || 'Not assigned'}
+                        </div>
+                      </div>
+                    </div>
+
+                    {isPreviewActive ? (
+                      <span className="w-7 h-7 rounded-xl bg-emerald-500 text-white flex items-center justify-center shrink-0 shadow-xs">
+                        <Check className="w-4 h-4 stroke-[2.75]" />
+                      </span>
+                    ) : (
+                      <ChevronRight className="w-5 h-5 text-indigo-500 shrink-0" />
+                    )}
+                  </button>
                 );
               })}
             </div>
@@ -892,6 +1142,105 @@ export const SettingsTab: React.FC<SettingsTabProps> = ({
           </div>
         )}
       </div>
+
+      {/* Existing Layout Selection Modal for Icon Style Default Layout */}
+      {activeIconStyleTypeId && (() => {
+        const meta =
+          ICON_STYLE_DEFAULT_LAYOUT_ORDER.find((m) => m.typeId === activeIconStyleTypeId) ||
+          ICON_STYLE_DEFAULT_LAYOUT_ORDER[0];
+        const { option, layout: currentDefaultLayout } = resolveAssignedDefaultLayout(
+          state.layouts,
+          settings.defaultLayouts,
+          activeIconStyleTypeId
+        );
+        return (
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label={`Select default layout for ${option.label}`}
+            data-testid="icon-style-layout-picker"
+            className="fixed inset-0 z-50 bg-slate-950/55 backdrop-blur-sm flex items-center justify-center p-4"
+          >
+            <div className="max-w-lg w-full rounded-3xl bg-white/95 backdrop-blur-xl border border-indigo-200 shadow-2xl p-5 space-y-4">
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div
+                    className={`w-11 h-11 rounded-2xl bg-gradient-to-br ${meta.gradientClass} text-white flex items-center justify-center shrink-0 shadow-md`}
+                  >
+                    <IconStyleSquircleGlyph typeId={activeIconStyleTypeId} />
+                  </div>
+                  <div className="min-w-0">
+                    <h3 className="text-base sm:text-lg font-extrabold text-slate-900 truncate">
+                      Set Default {option.label} Layout
+                    </h3>
+                    <p className="text-xs font-semibold text-indigo-700 truncate">
+                      Current: {currentDefaultLayout?.name || 'None'}
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  aria-label="Close layout picker"
+                  onClick={() => setActiveIconStyleTypeId(null)}
+                  className="min-w-[38px] min-h-[38px] rounded-xl bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-700"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="max-h-[58vh] overflow-y-auto space-y-2 pr-1">
+                {state.layouts.map((lay) => {
+                  const isCurrent = lay.id === currentDefaultLayout?.id;
+                  const typeOpt = resolveLayoutTypeOption(lay);
+                  return (
+                    <button
+                      key={lay.id}
+                      type="button"
+                      onClick={() => {
+                        const { nextDefaults } = applyDefaultLayoutAssignment(
+                          settings.defaultLayouts,
+                          lay.id,
+                          activeIconStyleTypeId
+                        );
+                        updateSettings({ defaultLayouts: nextDefaults });
+                        setActiveIconStyleTypeId(null);
+                      }}
+                      className={`w-full text-left px-3.5 py-2.5 rounded-2xl border-2 transition-all flex items-center justify-between gap-3 ${
+                        isCurrent
+                          ? `bg-gradient-to-r ${typeOpt.accentGradient} text-white border-white/85 shadow-md`
+                          : `${typeOpt.cardThemeClass} text-slate-900 shadow-xs`
+                      }`}
+                    >
+                      <div className="min-w-0 flex-1">
+                        <div className="text-sm font-extrabold truncate">{lay.name}</div>
+                        <div className="mt-0.5 flex items-center gap-1.5 flex-wrap">
+                          <span
+                            className={`text-[10px] font-bold px-2 py-0.5 rounded-lg border ${
+                              isCurrent
+                                ? 'bg-white/20 text-white border-white/40'
+                                : typeOpt.badgeClass
+                            }`}
+                          >
+                            {typeOpt.label}
+                          </span>
+                          <span
+                            className={`text-[11px] font-semibold ${
+                              isCurrent ? 'text-white/90' : 'text-slate-600'
+                            }`}
+                          >
+                            {lay.languageTag === 'bn' ? 'বাংলা' : 'English'}
+                          </span>
+                        </div>
+                      </div>
+                      {isCurrent && <CheckCircle2 className="w-5 h-5 shrink-0 text-amber-200" />}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        );
+      })()}
     </div>
   );
 };

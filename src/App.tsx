@@ -287,31 +287,38 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col">
-      {/* Clean 3-Zone Top Bar */}
-      <header className="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-slate-200 px-4 sm:px-6 h-14 flex items-center justify-between gap-8">
+      {/* Vibrant Reference-Matched Top Header & Tabs */}
+      <header className="sticky top-0 z-30 bg-gradient-to-r from-sky-500 via-blue-600 to-indigo-600 text-white border-b border-blue-300/40 shadow-[0_6px_22px_rgba(37,99,235,0.28)] px-4 sm:px-6 h-14 flex items-center justify-between gap-6">
         <button
           type="button"
           onClick={() => setActiveTab('home')}
-          className="text-lg font-bold tracking-tight text-slate-900 whitespace-nowrap shrink-0"
+          className="inline-flex items-center gap-2 text-base sm:text-lg font-extrabold tracking-tight whitespace-nowrap shrink-0"
         >
-          TalGol Keyboard
+          <span className="w-8 h-8 rounded-xl bg-white/20 border border-white/40 flex items-center justify-center shadow-xs backdrop-blur-sm">
+            <Keyboard className="w-4 h-4 text-yellow-300" />
+          </span>
+          <span className="text-white">TalGol</span>
+          <span className="text-yellow-300">Keyboard</span>
         </button>
 
-        <nav className="hidden lg:flex items-center gap-5 text-sm font-medium text-slate-600 overflow-x-auto no-scrollbar">
-          {navItems.slice(0, 5).map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => setActiveTab(item.id)}
-              className={`whitespace-nowrap shrink-0 py-1 transition-colors ${
-                activeTab === item.id
-                  ? 'text-teal-700 font-semibold border-b-2 border-teal-600'
-                  : 'hover:text-slate-900'
-              }`}
-            >
-              {item.label}
-            </button>
-          ))}
+        <nav className="hidden lg:flex items-center gap-1.5 text-sm font-semibold overflow-x-auto no-scrollbar py-1">
+          {navItems.slice(0, 5).map((item) => {
+            const active = activeTab === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setActiveTab(item.id)}
+                className={`whitespace-nowrap shrink-0 px-3.5 py-1.5 rounded-xl transition-all ${
+                  active
+                    ? 'bg-white text-indigo-700 font-bold shadow-[0_3px_10px_rgba(30,58,138,0.28)]'
+                    : 'text-sky-100/95 hover:text-white hover:bg-white/15'
+                }`}
+              >
+                {item.label}
+              </button>
+            );
+          })}
         </nav>
 
         <div className="flex items-center gap-2 shrink-0">
@@ -332,15 +339,15 @@ export default function App() {
               }
               setMobileShowPreview((p) => !p);
             }}
-            className="lg:hidden px-3 py-1.5 rounded-lg bg-slate-900 text-white text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0"
+            className="lg:hidden px-3 py-1.5 rounded-xl bg-white text-indigo-800 text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0 shadow-[0_3px_10px_rgba(30,58,138,0.25)] hover:bg-sky-50 transition-colors"
           >
-            <Keyboard className="w-3.5 h-3.5" />
+            <Keyboard className="w-3.5 h-3.5 text-indigo-600" />
             {mobileShowPreview ? 'Hide Keyboard' : 'Test Keyboard'}
           </button>
           <button
             type="button"
             onClick={() => setShowIntro(true)}
-            className="hidden lg:inline-flex px-4 py-2 rounded-lg bg-slate-900 text-white text-xs font-semibold hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0"
+            className="hidden lg:inline-flex px-4 py-1.5 rounded-xl bg-white text-indigo-800 text-xs font-bold hover:bg-sky-50 transition-colors whitespace-nowrap shrink-0 shadow-[0_3px_10px_rgba(30,58,138,0.25)]"
           >
             IME Setup
           </button>
@@ -355,24 +362,24 @@ export default function App() {
             : 'flex-1 max-w-7xl w-full mx-auto px-2.5 sm:px-6 py-5 sm:py-6 pb-24 lg:pb-10'
         }
       >
-        {/* Sub-Navigation Pills Row on Studio Workspace */}
+        {/* Sub-Navigation Tab Strip on Studio Workspace */}
         <div
           className={`flex items-center justify-between gap-3 ${
             isEdgeToEdgeStudio ? 'mb-1.5 px-1.5 pt-1' : 'mb-6'
           }`}
         >
-          <div className="flex items-center gap-2 overflow-x-auto no-scrollbar py-0.5">
+          <div className="flex items-center gap-2 overflow-x-auto no-scrollbar py-0.5 w-full">
             {activeTab !== 'home' && (
               <button
                 type="button"
                 onClick={() => setActiveTab('home')}
-                className="px-3 py-2 rounded-xl bg-white border border-slate-200 hover:bg-slate-100 text-xs font-semibold text-slate-700 flex items-center gap-1.5 whitespace-nowrap shrink-0"
+                className="px-3 py-2 rounded-xl bg-white border border-indigo-200 hover:bg-indigo-50 text-xs font-bold text-indigo-800 flex items-center gap-1.5 whitespace-nowrap shrink-0 shadow-[0_2px_8px_rgba(59,130,246,0.12)] transition-colors"
               >
-                <ArrowLeft className="w-3.5 h-3.5" />
+                <ArrowLeft className="w-3.5 h-3.5 text-indigo-600" />
                 Home
               </button>
             )}
-            <div className="flex items-center gap-1 bg-slate-200/70 p-1 rounded-xl">
+            <div className="flex items-center gap-1.5 bg-gradient-to-r from-sky-100/85 via-indigo-100/85 to-purple-100/85 border border-indigo-200/80 p-1 rounded-2xl shadow-[0_3px_12px_rgba(59,130,246,0.1)]">
               {navItems.map((item) => {
                 const Icon = item.icon;
                 const active = activeTab === item.id;
@@ -381,13 +388,13 @@ export default function App() {
                     key={item.id}
                     type="button"
                     onClick={() => setActiveTab(item.id)}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-colors ${
+                    className={`px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-all ${
                       active
-                        ? 'bg-white text-slate-900 shadow-sm'
-                        : 'text-slate-600 hover:text-slate-900'
+                        ? 'bg-gradient-to-r from-blue-600 via-indigo-600 to-violet-600 text-white shadow-[0_4px_12px_rgba(79,70,229,0.34)] border border-indigo-300/60'
+                        : 'bg-white/85 text-indigo-950 hover:bg-white border border-indigo-200/60 shadow-xs'
                     }`}
                   >
-                    <Icon className="w-3.5 h-3.5" />
+                    <Icon className={`w-3.5 h-3.5 ${active ? 'text-yellow-300' : 'text-indigo-600'}`} />
                     <span>{item.label}</span>
                   </button>
                 );
@@ -480,8 +487,8 @@ export default function App() {
         </div>
       </main>
 
-      {/* Mobile Bottom Thumb Navigation Bar (All Top Nav Items, Horizontally Scrollable) */}
-      <nav className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-slate-200 flex items-center overflow-x-auto no-scrollbar gap-1 px-2 h-16">
+      {/* Mobile Bottom Thumb Navigation Bar (Frosted Lavender-Glow Reference Style) */}
+      <nav className="lg:hidden fixed bottom-0 left-0 right-0 z-40 rounded-t-[22px] bg-gradient-to-b from-white/95 to-indigo-50/95 backdrop-blur-xl border-t border-indigo-200/85 shadow-[0_-8px_26px_rgba(59,130,246,0.14)] flex items-center overflow-x-auto no-scrollbar gap-1.5 px-2.5 h-16">
         {navItems.map((item) => {
           const Icon = item.icon;
           const active = activeTab === item.id && !mobileShowPreview;
@@ -493,12 +500,14 @@ export default function App() {
                 setActiveTab(item.id);
                 setMobileShowPreview(false);
               }}
-              className={`shrink-0 min-w-[78px] px-2 flex flex-col items-center justify-center min-h-[44px] rounded-xl transition-colors ${
-                active ? 'text-teal-700 bg-teal-50/80' : 'text-slate-500 hover:text-slate-800'
+              className={`shrink-0 min-w-[78px] px-2.5 py-1 flex flex-col items-center justify-center min-h-[48px] rounded-2xl transition-all ${
+                active
+                  ? 'bg-gradient-to-b from-indigo-100 via-violet-100 to-blue-100 text-indigo-700 border border-indigo-200/85 shadow-[inset_0_1px_1px_rgba(255,255,255,0.95),0_3px_10px_rgba(99,102,241,0.18)] font-bold'
+                  : 'text-slate-500 hover:text-indigo-800'
               }`}
             >
-              <Icon className="w-5 h-5 shrink-0" />
-              <span className="text-[10px] font-medium mt-1 whitespace-nowrap">
+              <Icon className={`w-5 h-5 shrink-0 ${active ? 'text-indigo-600' : 'text-slate-500'}`} />
+              <span className={`text-[10px] mt-1 whitespace-nowrap ${active ? 'font-bold text-indigo-800' : 'font-medium'}`}>
                 {item.label}
               </span>
             </button>

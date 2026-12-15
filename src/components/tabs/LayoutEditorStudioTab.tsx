@@ -163,6 +163,12 @@ const GLOSS_BTN_AMBER =
 const GLOSS_BTN_ROSE =
   'min-h-[40px] px-3 py-1.5 rounded-2xl text-white font-semibold text-xs sm:text-sm inline-flex items-center justify-center gap-1.5 shadow-[0_5px_14px_rgba(225,29,72,0.26),inset_0_1.5px_2px_rgba(255,255,255,0.6)] border border-rose-300/70 bg-gradient-to-b from-rose-400 via-rose-500 to-rose-700 hover:brightness-105 active:scale-[0.98] transition-all';
 
+const GLOSS_BTN_VIOLET =
+  'min-h-[40px] px-3.5 py-1.5 rounded-2xl text-white font-semibold text-xs sm:text-sm inline-flex items-center justify-center gap-1.5 shadow-[0_5px_14px_rgba(124,58,237,0.28),inset_0_1.5px_2px_rgba(255,255,255,0.65)] border border-violet-300/70 bg-gradient-to-b from-violet-400 via-purple-500 to-violet-700 hover:brightness-105 active:scale-[0.98] transition-all';
+
+const GLOSS_BTN_ORANGE =
+  'min-h-[40px] px-3.5 py-1.5 rounded-2xl text-white font-semibold text-xs sm:text-sm inline-flex items-center justify-center gap-1.5 shadow-[0_5px_14px_rgba(234,88,12,0.28),inset_0_1.5px_2px_rgba(255,255,255,0.65)] border border-orange-300/70 bg-gradient-to-b from-orange-400 via-amber-500 to-orange-600 hover:brightness-105 active:scale-[0.98] transition-all';
+
 const GLOSS_BTN_GLASS =
   'min-h-[40px] px-3 py-1.5 rounded-2xl text-slate-800 font-semibold text-xs sm:text-sm inline-flex items-center justify-center gap-1.5 shadow-[0_3px_10px_rgba(15,23,42,0.07),inset_0_1.5px_2px_rgba(255,255,255,0.95)] border border-sky-200/80 bg-gradient-to-b from-white/95 to-sky-50/75 hover:bg-white active:scale-[0.98] transition-all';
 
@@ -1822,9 +1828,9 @@ export const LayoutEditorStudioTab: React.FC<LayoutEditorStudioTabProps> = ({
             type="button"
             disabled={!selectedKey}
             onClick={handleDuplicateSelectedKey}
-            className={`${GLOSS_BTN_GLASS} shrink-0 whitespace-nowrap disabled:opacity-45`}
+            className={`${GLOSS_BTN_VIOLET} shrink-0 whitespace-nowrap disabled:opacity-45`}
           >
-            <CopyPlus className="w-4 h-4 text-indigo-600" />
+            <CopyPlus className="w-4 h-4" />
             Duplicate Key
           </button>
           <button
@@ -1839,7 +1845,7 @@ export const LayoutEditorStudioTab: React.FC<LayoutEditorStudioTabProps> = ({
             type="button"
             disabled={editingLayout.rows.length <= 1}
             onClick={handleRemoveRow}
-            className={`${GLOSS_BTN_GLASS} shrink-0 whitespace-nowrap disabled:opacity-45 text-rose-700`}
+            className={`${GLOSS_BTN_ORANGE} shrink-0 whitespace-nowrap disabled:opacity-45`}
           >
             <Trash2 className="w-4 h-4" />
             Remove Row

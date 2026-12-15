@@ -90,8 +90,8 @@ export type StudioCategoryOptionId =
   | 'english'
   | 'numpad'
   | 'numpad2'
-  | 'symble'
-  | 'symble2'
+  | 'symbol'
+  | 'symbol2'
   | 'edit'
   | 'edit2'
   | 'phone'
@@ -114,8 +114,8 @@ export const STUDIO_LAYOUT_CATEGORIES: StudioCategoryDef[] = [
   { id: 'english', label: 'English', category: 'custom', subCategory: 'main', languageTag: 'en', defaultFolder: 'layout/English', defaultSlot: 'english' },
   { id: 'numpad', label: 'Numpad', category: 'numpad', subCategory: 'numpad', defaultFolder: 'layout/Numpad', defaultSlot: 'numpad' },
   { id: 'numpad2', label: 'Numpad2', category: 'numpad', subCategory: 'numpad_bengali', defaultFolder: 'layout/Numpad2', defaultSlot: 'numpadBengali' },
-  { id: 'symble', label: 'Symble', category: 'symbol', subCategory: 'symbol_1', defaultFolder: 'layout/Symble', defaultSlot: 'symbol' },
-  { id: 'symble2', label: 'Symble2', category: 'symbol', subCategory: 'symbol_2', defaultFolder: 'layout/Symble2', defaultSlot: 'symbol2' },
+  { id: 'symbol', label: 'Symbol', category: 'symbol', subCategory: 'symbol_1', defaultFolder: 'layout/Symbol', defaultSlot: 'symbol' },
+  { id: 'symbol2', label: 'Symbol2', category: 'symbol', subCategory: 'symbol_2', defaultFolder: 'layout/Symbol2', defaultSlot: 'symbol2' },
   { id: 'edit', label: 'Edit', category: 'edit', subCategory: 'edit', defaultFolder: 'layout/Edit', defaultSlot: 'edit' },
   { id: 'edit2', label: 'Edit2', category: 'edit', subCategory: 'edit_2', defaultFolder: 'layout/Edit2', defaultSlot: 'edit2' },
   { id: 'phone', label: 'Phone', category: 'phone', defaultFolder: 'layout/Phone', defaultSlot: 'phone' },
@@ -135,8 +135,8 @@ export function resolveStudioCategoryId(
   if (subCategory === 'edit' || category === 'edit') return 'edit';
   if (subCategory === 'numpad_bengali') return 'numpad2';
   if (subCategory === 'numpad' || category === 'numpad') return 'numpad';
-  if (subCategory === 'symbol_2') return 'symble2';
-  if (subCategory === 'symbol_1' || category === 'symbol') return 'symble';
+  if (subCategory === 'symbol_2') return 'symbol2';
+  if (subCategory === 'symbol_1' || category === 'symbol') return 'symbol';
   if (subCategory === 'calculator' || category === 'calculator') return 'calculator';
   if (subCategory === 'layout_switcher') return 'layout_switcher';
   if (category === 'phone') return 'phone';

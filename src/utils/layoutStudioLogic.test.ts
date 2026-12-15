@@ -9,8 +9,10 @@ import {
   deleteExistingLayout,
   formatSetDefaultMessage,
   getAssignedDefaultTypeIdsForLayout,
+  ICON_STYLE_DEFAULT_LAYOUT_ORDER,
   overwriteExistingLayout,
   parseImportedLayoutsJson,
+  resolveAssignedDefaultLayout,
   resolveLayoutTypeOption,
   UNIQUE_LAYOUT_NAME_WARNING,
   validateUniqueLayoutName,
@@ -25,8 +27,8 @@ describe('Layout Editor Studio Logic', () => {
         'English',
         'Numpad',
         'Numpad2',
-        'Symble',
-        'Symble2',
+        'Symbol',
+        'Symbol2',
         'Edit',
         'Edit2',
         'Phone',
@@ -120,14 +122,14 @@ describe('Layout Editor Studio Logic', () => {
     assert.equal(afterSwitcher.layoutSwitcher, 'custom-switcher');
     assert.equal(afterSwitcher.themeSwitcher, 'custom-switcher');
 
-    const { nextDefaults: afterSymble } = applyDefaultLayoutAssignment(
+    const { nextDefaults: afterSymbol } = applyDefaultLayoutAssignment(
       afterSwitcher,
       'custom-sym',
-      'symble'
+      'symbol'
     );
-    assert.equal(afterSymble.symbol, 'custom-sym');
+    assert.equal(afterSymbol.symbol, 'custom-sym');
 
-    const assigned = getAssignedDefaultTypeIdsForLayout(afterSymble, 'custom-switcher');
+    const assigned = getAssignedDefaultTypeIdsForLayout(afterSymbol, 'custom-switcher');
     assert.equal(assigned.map((a) => a.label).includes('Layout Switcher'), true);
   });
 
@@ -145,5 +147,40 @@ describe('Layout Editor Studio Logic', () => {
       assert.equal(parsed.imported[0].isBuiltIn, false);
       assert.notEqual(parsed.imported[0].id, sample.id);
     }
+  });
+
+  it('lists all 12 icon style default layout entries with exact filter groups and resolves assigned layouts cleanly', () => {
+    assert.equal(ICON_STYLE_DEFAULT_LAYOUT_ORDER.length, 12);
+    assert.deepEqual(
+      ICON_STYLE_DEFAULT_LAYOUT_ORDER.map((m) => m.typeId),
+      [
+        'bengali',
+        'english',
+        'numpad',
+        'numpad2',
+        'symbol',
+        'symbol2',
+        'edit',
+        'edit2',
+        'calculator',
+        'phone',
+        'macro',
+        'layout_switcher',
+      ]
+    );
+    const byGroup = (g: string) =>
+      ICON_STYLE_DEFAULT_LAYOUT_ORDER.filter((m) => m.filterGroup === g).map((m) => m.typeId);
+    assert.deepEqual(byGroup('main'), ['bengali', 'english']);
+    assert.deepEqual(byGroup('numeric'), ['numpad', 'numpad2', 'calculator', 'phone']);
+    assert.deepEqual(byGroup('symbolic'), ['symbol', 'symbol2']);
+    assert.deepEqual(byGroup('utility'), ['edit', 'edit2', 'macro', 'layout_switcher']);
+
+    const resolved = resolveAssignedDefaultLayout(
+      INITIAL_TALGOL_STATE.layouts,
+      INITIAL_TALGOL_STATE.settings.defaultLayouts,
+      'english'
+    );
+    assert.equal(resolved.option.label, 'English');
+    assert.equal(resolved.layout?.id, INITIAL_TALGOL_STATE.settings.defaultLayouts.english);
   });
 });
