@@ -1256,14 +1256,312 @@ export const LayoutEditorStudioTab: React.FC<LayoutEditorStudioTabProps> = ({
         {heroBannerVisible && (
           <div
             data-testid="layout-studio-hero-banner"
-            className="relative rounded-2xl overflow-hidden border border-indigo-300/60 shadow-[0_10px_28px_rgba(30,58,138,0.22)] transition-all duration-300"
+            className="relative rounded-2xl overflow-hidden border border-indigo-300/60 shadow-[0_10px_28px_rgba(30,58,138,0.22)] transition-all duration-300 bg-gradient-to-br from-[#0c1445] via-[#101b5c] to-[#0a0f33] select-none"
           >
-            <img
-              src="/assets/aistudio/file_0000000001bc820bbe51a7fc1f963c8a_3c9b9ada.png"
-              alt="TalGol Layout Editor Studio"
-              referrerPolicy="no-referrer"
-              className="w-full aspect-[3/2] object-cover block"
-            />
+            <svg
+              viewBox="0 0 900 480"
+              className="w-full h-auto block"
+              xmlns="http://www.w3.org/2000/svg"
+              role="img"
+              aria-label="TalGol Layout Editor Studio"
+            >
+              <defs>
+                <linearGradient id="lsBgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stopColor="#0B1340" />
+                  <stop offset="50%" stopColor="#121F6B" />
+                  <stop offset="100%" stopColor="#080D2D" />
+                </linearGradient>
+                <linearGradient id="lsHeaderGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                  <stop offset="0%" stopColor="#3B82F6" />
+                  <stop offset="50%" stopColor="#8B5CF6" />
+                  <stop offset="100%" stopColor="#EC4899" />
+                </linearGradient>
+                <linearGradient id="lsGoldGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                  <stop offset="0%" stopColor="#FDE047" />
+                  <stop offset="50%" stopColor="#F59E0B" />
+                  <stop offset="100%" stopColor="#EF4444" />
+                </linearGradient>
+                <linearGradient id="lsCyanKey" x1="0%" y1="0%" x2="0%" y2="100%">
+                  <stop offset="0%" stopColor="#38BDF8" />
+                  <stop offset="100%" stopColor="#0284C7" />
+                </linearGradient>
+                <linearGradient id="lsGreenKey" x1="0%" y1="0%" x2="0%" y2="100%">
+                  <stop offset="0%" stopColor="#4ADE80" />
+                  <stop offset="100%" stopColor="#16A34A" />
+                </linearGradient>
+                <linearGradient id="lsAmberKey" x1="0%" y1="0%" x2="0%" y2="100%">
+                  <stop offset="0%" stopColor="#FBBF24" />
+                  <stop offset="100%" stopColor="#D97706" />
+                </linearGradient>
+                <linearGradient id="lsPurpleKey" x1="0%" y1="0%" x2="0%" y2="100%">
+                  <stop offset="0%" stopColor="#C084FC" />
+                  <stop offset="100%" stopColor="#7C3AED" />
+                </linearGradient>
+                <linearGradient id="lsBlueKey" x1="0%" y1="0%" x2="0%" y2="100%">
+                  <stop offset="0%" stopColor="#60A5FA" />
+                  <stop offset="100%" stopColor="#2563EB" />
+                </linearGradient>
+                <filter id="lsGlow" x="-20%" y="-20%" width="140%" height="140%">
+                  <feGaussianBlur stdDeviation="8" result="blur" />
+                  <feComposite in="SourceGraphic" in2="blur" operator="over" />
+                </filter>
+              </defs>
+
+              {/* Background gradient with ambient glow dots */}
+              <rect width="900" height="480" fill="url(#lsBgGrad)" />
+              <circle cx="120" cy="80" r="140" fill="#38BDF8" opacity="0.12" filter="url(#lsGlow)" />
+              <circle cx="820" cy="120" r="160" fill="#EC4899" opacity="0.1" filter="url(#lsGlow)" />
+              <circle cx="450" cy="30" r="120" fill="#F59E0B" opacity="0.1" filter="url(#lsGlow)" />
+
+              {/* Stars & sparkle accents */}
+              <g fill="#FDE047" opacity="0.8">
+                <path d="M 80 50 Q 80 60 70 60 Q 80 60 80 70 Q 80 60 90 60 Q 80 60 80 50 Z" />
+                <path d="M 840 40 Q 840 50 830 50 Q 840 50 840 60 Q 840 50 850 50 Q 840 50 840 40 Z" />
+                <path d="M 320 25 Q 320 32 313 32 Q 320 32 320 39 Q 320 32 327 32 Q 320 32 320 25 Z" />
+                <path d="M 750 90 Q 750 96 744 96 Q 750 96 750 102 Q 750 96 756 96 Q 750 96 750 90 Z" />
+              </g>
+
+              {/* Top Banner Mascot & Title */}
+              {/* Cute Robot Mascot */}
+              <g transform="translate(45, 18)">
+                {/* Robot Head with curved ears/headphones */}
+                <ellipse cx="65" cy="55" rx="42" ry="34" fill="#FFFFFF" stroke="#38BDF8" strokeWidth="4" />
+                {/* Headphones */}
+                <path d="M 22 55 A 44 44 0 0 1 108 55" fill="none" stroke="#2563EB" strokeWidth="8" strokeLinecap="round" />
+                <rect x="14" y="42" width="12" height="26" rx="6" fill="#1D4ED8" stroke="#60A5FA" strokeWidth="2" />
+                <rect x="104" y="42" width="12" height="26" rx="6" fill="#1D4ED8" stroke="#60A5FA" strokeWidth="2" />
+                {/* Robot Visor */}
+                <rect x="36" y="38" width="58" height="28" rx="12" fill="#0F172A" stroke="#38BDF8" strokeWidth="2" />
+                {/* Glowing cyan eyes */}
+                <path d="M 46 52 Q 52 45 58 52" fill="none" stroke="#38BDF8" strokeWidth="3.5" strokeLinecap="round" />
+                <path d="M 72 52 Q 78 45 84 52" fill="none" stroke="#38BDF8" strokeWidth="3.5" strokeLinecap="round" />
+                {/* Robot body preview with thumbs-up */}
+                <path d="M 38 88 Q 65 80 92 88 L 98 106 Q 65 110 32 106 Z" fill="#E2E8F0" stroke="#3B82F6" strokeWidth="3" />
+                <circle cx="28" cy="94" r="10" fill="#3B82F6" stroke="#FFFFFF" strokeWidth="2" />
+                <circle cx="28" cy="84" r="6" fill="#60A5FA" />
+              </g>
+
+              {/* Title Crest */}
+              <g transform="translate(190, 16)">
+                {/* Paint palette icon */}
+                <g transform="translate(50, 0)">
+                  <circle cx="20" cy="22" r="18" fill="#FBBF24" stroke="#F59E0B" strokeWidth="2.5" />
+                  <circle cx="12" cy="16" r="3.5" fill="#EF4444" />
+                  <circle cx="22" cy="12" r="3.5" fill="#3B82F6" />
+                  <circle cx="28" cy="20" r="3.5" fill="#10B981" />
+                  <circle cx="18" cy="28" r="3" fill="#8B5CF6" />
+                  <circle cx="28" cy="30" r="4" fill="#0B1340" />
+                </g>
+
+                {/* Big TalGol Badge */}
+                <rect x="105" y="0" width="220" height="38" rx="19" fill="#1E1B4B" stroke="#6366F1" strokeWidth="2.5" />
+                <text x="215" y="27" textAnchor="middle" fill="#FACC15" fontFamily="system-ui, -apple-system, sans-serif" fontSize="26" fontWeight="900" letterSpacing="1">
+                  TalGol
+                </text>
+
+                {/* Pencil icon */}
+                <g transform="translate(345, -2) rotate(25)">
+                  <rect x="0" y="0" width="10" height="34" rx="2" fill="#FBBF24" stroke="#D97706" strokeWidth="2" />
+                  <polygon points="0,34 5,44 10,34" fill="#FDE68A" stroke="#D97706" strokeWidth="1" />
+                  <polygon points="3,41 5,44 7,41" fill="#1E293B" />
+                  <rect x="0" y="0" width="10" height="8" rx="2" fill="#F43F5E" />
+                </g>
+
+                {/* Main Heading Text */}
+                <text x="250" y="68" textAnchor="middle" fill="#FFFFFF" fontFamily="system-ui, -apple-system, sans-serif" fontSize="32" fontWeight="900" letterSpacing="0.5">
+                  Layout Editor Studio
+                </text>
+
+                {/* Pill Subtitle */}
+                <rect x="18" y="78" width="464" height="24" rx="12" fill="#1E1B4B" stroke="#4338CA" strokeWidth="1.5" />
+                <text x="250" y="94" textAnchor="middle" fill="#E0E7FF" fontFamily="system-ui, -apple-system, sans-serif" fontSize="12" fontWeight="700">
+                  Design • Customize • Create Your Own Keyboard Layout
+                </text>
+              </g>
+
+              {/* Center Studio Mockup Window */}
+              <g transform="translate(70, 130)">
+                {/* Main Window Frame */}
+                <rect width="760" height="270" rx="18" fill="#1E293B" stroke="#60A5FA" strokeWidth="3" opacity="0.96" />
+                {/* Window Titlebar */}
+                <path d="M 0 18 A 18 18 0 0 1 18 0 L 742 0 A 18 18 0 0 1 760 18 L 760 38 L 0 38 Z" fill="#2563EB" />
+                {/* Window action buttons (red, yellow, green) */}
+                <circle cx="735" cy="19" r="6" fill="#EF4444" />
+                <circle cx="715" cy="19" r="6" fill="#F59E0B" />
+                <circle cx="695" cy="19" r="6" fill="#10B981" />
+                {/* Titlebar label */}
+                <text x="35" y="24" fill="#FFFFFF" fontFamily="system-ui, -apple-system, sans-serif" fontSize="13" fontWeight="800">
+                  ⌨ Layout Editor Studio
+                </text>
+
+                {/* Left Mini Sidebar */}
+                <rect x="12" y="48" width="140" height="210" rx="12" fill="#0F172A" stroke="#334155" strokeWidth="1.5" />
+                <g fill="#94A3B8" fontFamily="system-ui, -apple-system, sans-serif" fontSize="11" fontWeight="700">
+                  <rect x="18" y="56" width="128" height="28" rx="8" fill="#2563EB" />
+                  <text x="30" y="74" fill="#FFFFFF">⊞ Key Layout</text>
+                  <rect x="18" y="90" width="128" height="26" rx="8" fill="#1E293B" />
+                  <text x="30" y="107" fill="#CBD5E1">⚙ Properties</text>
+                  <rect x="18" y="122" width="128" height="26" rx="8" fill="#1E293B" />
+                  <text x="30" y="139" fill="#CBD5E1">🎨 Theme & Color</text>
+                  <rect x="18" y="154" width="128" height="26" rx="8" fill="#1E293B" />
+                  <text x="30" y="171" fill="#CBD5E1">⌁ Live Preview</text>
+                  <rect x="18" y="186" width="128" height="26" rx="8" fill="#1E293B" />
+                  <text x="30" y="203" fill="#CBD5E1">⎘ Export Layout</text>
+                </g>
+
+                {/* Center Keyboard Grid Preview */}
+                <rect x="162" y="48" width="410" height="210" rx="14" fill="#0B132B" stroke="#3B82F6" strokeWidth="2" />
+
+                {/* Row 1 (Cyan Keys) */}
+                <g fill="#FFFFFF" fontFamily="system-ui, -apple-system, sans-serif" fontSize="13" fontWeight="800" textAnchor="middle">
+                  {['অ','আ','ই','ঈ','উ','ঊ','এ','ঐ','ও','ঔ'].map((char, i) => (
+                    <g key={`r1-${i}`} transform={`translate(${172 + i * 39}, 56)`}>
+                      <rect width="35" height="34" rx="8" fill="url(#lsCyanKey)" stroke="#7DD3FC" strokeWidth="1" />
+                      <text x="17.5" y="22">{char}</text>
+                    </g>
+                  ))}
+                </g>
+
+                {/* Row 2 (Green Keys) */}
+                <g fill="#FFFFFF" fontFamily="system-ui, -apple-system, sans-serif" fontSize="13" fontWeight="800" textAnchor="middle">
+                  {['ক','খ','গ','ঘ','ঙ','চ','ছ','জ','ঝ','ঞ'].map((char, i) => (
+                    <g key={`r2-${i}`} transform={`translate(${172 + i * 39}, 96)`}>
+                      <rect width="35" height="34" rx="8" fill="url(#lsGreenKey)" stroke="#86EFAC" strokeWidth="1" />
+                      <text x="17.5" y="22">{char}</text>
+                    </g>
+                  ))}
+                </g>
+
+                {/* Row 3 (Orange/Amber Keys) */}
+                <g fill="#FFFFFF" fontFamily="system-ui, -apple-system, sans-serif" fontSize="13" fontWeight="800" textAnchor="middle">
+                  {['ট','ঠ','ড','ঢ','ণ','ত','থ','দ','ধ','ন'].map((char, i) => (
+                    <g key={`r3-${i}`} transform={`translate(${172 + i * 39}, 136)`}>
+                      <rect width="35" height="34" rx="8" fill="url(#lsAmberKey)" stroke="#FDE68A" strokeWidth="1" />
+                      <text x="17.5" y="22">{char}</text>
+                    </g>
+                  ))}
+                </g>
+
+                {/* Row 4 (Purple Keys) */}
+                <g fill="#FFFFFF" fontFamily="system-ui, -apple-system, sans-serif" fontSize="13" fontWeight="800" textAnchor="middle">
+                  <g transform="translate(172, 176)">
+                    <rect width="42" height="34" rx="8" fill="url(#lsPurpleKey)" stroke="#E9D5FF" strokeWidth="1" />
+                    <text x="21" y="22">⇧</text>
+                  </g>
+                  {['প','ফ','ব','ভ','ম','য','র','ল'].map((char, i) => (
+                    <g key={`r4-${i}`} transform={`translate(${218 + i * 39}, 176)`}>
+                      <rect width="35" height="34" rx="8" fill="url(#lsPurpleKey)" stroke="#E9D5FF" strokeWidth="1" />
+                      <text x="17.5" y="22">{char}</text>
+                    </g>
+                  ))}
+                  <g transform="translate(530, 176)">
+                    <rect width="42" height="34" rx="8" fill="url(#lsPurpleKey)" stroke="#E9D5FF" strokeWidth="1" />
+                    <text x="21" y="22">⌫</text>
+                  </g>
+                </g>
+
+                {/* Row 5 (Bottom Controls + Wide Space) */}
+                <g fill="#FFFFFF" fontFamily="system-ui, -apple-system, sans-serif" fontSize="12" fontWeight="800" textAnchor="middle">
+                  <g transform="translate(172, 216)">
+                    <rect width="44" height="34" rx="8" fill="url(#lsBlueKey)" stroke="#BFDBFE" strokeWidth="1" />
+                    <text x="22" y="22">123</text>
+                  </g>
+                  <g transform="translate(220, 216)">
+                    <rect width="35" height="34" rx="8" fill="url(#lsBlueKey)" stroke="#BFDBFE" strokeWidth="1" />
+                    <text x="17.5" y="22">🌐</text>
+                  </g>
+                  <g transform="translate(259, 216)">
+                    <rect width="216" height="34" rx="10" fill="url(#lsBlueKey)" stroke="#BFDBFE" strokeWidth="1.5" />
+                    <text x="108" y="22" letterSpacing="2">Space</text>
+                  </g>
+                  <g transform="translate(479, 216)">
+                    <rect width="44" height="34" rx="8" fill="url(#lsBlueKey)" stroke="#BFDBFE" strokeWidth="1" />
+                    <text x="22" y="22">✕</text>
+                  </g>
+                  <g transform="translate(527, 216)">
+                    <rect width="45" height="34" rx="8" fill="#10B981" stroke="#86EFAC" strokeWidth="1" />
+                    <text x="22.5" y="22">↵</text>
+                  </g>
+                </g>
+
+                {/* Right Mini Key Properties Panel */}
+                <rect x="582" y="48" width="166" height="210" rx="12" fill="#0F172A" stroke="#334155" strokeWidth="1.5" />
+                <g fill="#F8FAFC" fontFamily="system-ui, -apple-system, sans-serif" fontSize="11" fontWeight="700">
+                  <text x="594" y="68" fill="#38BDF8">Key Settings</text>
+                  <text x="594" y="90" fill="#94A3B8" fontSize="10">Key Text:</text>
+                  <rect x="650" y="78" width="88" height="18" rx="5" fill="#1E293B" stroke="#475569" />
+                  <text x="694" y="91" textAnchor="middle" fill="#FFFFFF">অ</text>
+
+                  <text x="594" y="116" fill="#94A3B8" fontSize="10">Key Color:</text>
+                  <rect x="650" y="104" width="88" height="18" rx="5" fill="#2563EB" stroke="#60A5FA" />
+
+                  <text x="594" y="142" fill="#94A3B8" fontSize="10">Key Height:</text>
+                  <rect x="650" y="136" width="88" height="6" rx="3" fill="#334155" />
+                  <circle cx="700" cy="139" r="6" fill="#38BDF8" stroke="#FFFFFF" strokeWidth="1.5" />
+
+                  <text x="594" y="168" fill="#94A3B8" fontSize="10">Key Width:</text>
+                  <rect x="650" y="162" width="88" height="6" rx="3" fill="#334155" />
+                  <circle cx="715" cy="165" r="6" fill="#38BDF8" stroke="#FFFFFF" strokeWidth="1.5" />
+
+                  {/* Apply Button */}
+                  <rect x="594" y="196" width="144" height="28" rx="8" fill="#2563EB" stroke="#60A5FA" strokeWidth="1.5" />
+                  <text x="666" y="214" textAnchor="middle" fill="#FFFFFF" fontWeight="800">✓ Apply</text>
+                </g>
+              </g>
+
+              {/* Bottom Feature Badges */}
+              <g transform="translate(50, 418)" fontFamily="system-ui, -apple-system, sans-serif" fontSize="11" fontWeight="800" textAnchor="middle" fill="#FFFFFF">
+                {/* 1. Custom Layout */}
+                <g transform="translate(40, 0)">
+                  <rect x="-35" y="0" width="76" height="34" rx="10" fill="#DC2626" stroke="#F87171" strokeWidth="1.5" />
+                  <text x="3" y="16" fontSize="10">🎨 Layout</text>
+                  <text x="3" y="28" fontSize="8" fill="#FEE2E2">Custom</text>
+                </g>
+                {/* 2. Color */}
+                <g transform="translate(130, 0)">
+                  <rect x="-35" y="0" width="76" height="34" rx="10" fill="#EA580C" stroke="#FB923C" strokeWidth="1.5" />
+                  <text x="3" y="16" fontSize="10">🎯 Colors</text>
+                  <text x="3" y="28" fontSize="8" fill="#FFEDD5">Per Key</text>
+                </g>
+                {/* 3. Font */}
+                <g transform="translate(220, 0)">
+                  <rect x="-35" y="0" width="76" height="34" rx="10" fill="#CA8A04" stroke="#FACC15" strokeWidth="1.5" />
+                  <text x="3" y="16" fontSize="10">Aa Font</text>
+                  <text x="3" y="28" fontSize="8" fill="#FEF9C3">&amp; Style</text>
+                </g>
+                {/* 4. Sound */}
+                <g transform="translate(310, 0)">
+                  <rect x="-35" y="0" width="76" height="34" rx="10" fill="#DB2777" stroke="#F472B6" strokeWidth="1.5" />
+                  <text x="3" y="16" fontSize="10">♫ Sound</text>
+                  <text x="3" y="28" fontSize="8" fill="#FCE7F3">Per Key</text>
+                </g>
+                {/* 5. Animation */}
+                <g transform="translate(400, 0)">
+                  <rect x="-35" y="0" width="76" height="34" rx="10" fill="#D97706" stroke="#FBBF24" strokeWidth="1.5" />
+                  <text x="3" y="16" fontSize="10">✨ Effects</text>
+                  <text x="3" y="28" fontSize="8" fill="#FEF3C7">3D Anim</text>
+                </g>
+                {/* 6. Live BG */}
+                <g transform="translate(490, 0)">
+                  <rect x="-35" y="0" width="76" height="34" rx="10" fill="#7C3AED" stroke="#C084FC" strokeWidth="1.5" />
+                  <text x="3" y="16" fontSize="10">▶ Live BG</text>
+                  <text x="3" y="28" fontSize="8" fill="#F3E8FF">Video/GIF</text>
+                </g>
+                {/* 7. Export */}
+                <g transform="translate(580, 0)">
+                  <rect x="-35" y="0" width="76" height="34" rx="10" fill="#16A34A" stroke="#4ADE80" strokeWidth="1.5" />
+                  <text x="3" y="16" fontSize="10">⎘ Export</text>
+                  <text x="3" y="28" fontSize="8" fill="#DCFCE7">Backup</text>
+                </g>
+              </g>
+
+              {/* Bottom Right Golden Crown & Studio Signature */}
+              <g transform="translate(710, 420)">
+                <text x="80" y="32" textAnchor="end" fill="#FDE047" fontFamily="system-ui, -apple-system, sans-serif" fontSize="12" fontWeight="900" letterSpacing="0.5">
+                  👑 TalGol Studio
+                </text>
+              </g>
+            </svg>
           </div>
         )}
 

@@ -120,10 +120,21 @@ export function mergeWithDefaults(partial: Partial<TalGolState>): TalGolState {
   const missingReadyThemes = READY_THEMES.filter((rt) => !existingThemeIds.has(rt.id));
   const mergedThemes = enforcePandoraClassicLimit([...missingReadyThemes, ...existingThemes]);
   const validThemeIdSet = new Set(mergedThemes.map((t) => t.id));
+  const isLegacyBuiltInDefault =
+    partial.activeThemeId === 'theme-obsidian-slate' ||
+    partial.activeThemeId === 'theme-scheme-1' ||
+    !partial.activeThemeId;
+
+  const requestedThemeId = isLegacyBuiltInDefault
+    ? 'ps-material-sage'
+    : partial.activeThemeId;
+
   const resolvedActiveThemeId =
-    partial.activeThemeId && validThemeIdSet.has(partial.activeThemeId)
-      ? partial.activeThemeId
-      : mergedThemes[0]?.id ?? INITIAL_TALGOL_STATE.activeThemeId;
+    requestedThemeId && validThemeIdSet.has(requestedThemeId)
+      ? requestedThemeId
+      : (validThemeIdSet.has('ps-material-sage')
+          ? 'ps-material-sage'
+          : mergedThemes[0]?.id ?? INITIAL_TALGOL_STATE.activeThemeId);
 
   const existingLayouts = partial.layouts?.length ? partial.layouts : INITIAL_TALGOL_STATE.layouts;
   const existingLayoutIds = new Set(existingLayouts.map((l) => l.id));

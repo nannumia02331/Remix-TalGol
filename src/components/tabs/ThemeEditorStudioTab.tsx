@@ -208,6 +208,20 @@ export const ThemeEditorStudioTab: React.FC<ThemeEditorStudioTabProps> = ({
     setDraftName(focusedTheme.name);
   }, [focusedTheme.id, focusedTheme.name]);
 
+  // Ensure Material You Sage & Slate is active by default in Theme Editor Studio
+  useEffect(() => {
+    const sageTheme = state.themes.find((t) => t.id === 'ps-material-sage');
+    if (sageTheme && state.activeThemeId !== 'ps-material-sage' && !importedThemeId) {
+      const currentActive = state.themes.find((t) => t.id === state.activeThemeId);
+      if (!currentActive || currentActive.source !== 'custom') {
+        onUpdateState((prev) => ({
+          ...prev,
+          activeThemeId: 'ps-material-sage',
+        }));
+      }
+    }
+  }, []);
+
   // Scan installed theme apps & TalGol/backup/package folder when running in Android APK
   useEffect(() => {
     if (isRunningInsideAndroidApk()) {
